@@ -1,0 +1,1 @@
+import{ot as e}from"./modules/shiki-BZxF4LrC.js";import{n as t,r as n,t as r}from"./syncState-DLQO8Wax.js";var i=e({}),a=[],o=[];t(i,`$syncUp`,!0),t(i,`$syncDown`,!0),t(i,`$paused`,!1),t(i,`$onSet`,e=>a.push(e)),t(i,`$onPatch`,e=>o.push(e)),n(),t(i,`$patch`,async()=>!1);var{init:s,onPatch:c,onUpdate:l,patch:u,state:d}=r(i,i,!1);export{u as i,s as n,c as r,d as t};
