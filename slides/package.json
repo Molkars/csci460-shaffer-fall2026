@@ -1,0 +1,18 @@
+{
+  "name": "ash-slides",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "slidev --open",
+    "build": "slidev build",
+    "export": "slidev export",
+    "build:pages": "slidev build --base /csci460-shaffer-fall2026/"
+  },
+  "dependencies": {
+    "@slidev/cli": "^52.0.0",
+    "@slidev/theme-default": "latest"
+  },
+  "devDependencies": {
+    "playwright-chromium": "^1.66.0"
+  }
+}

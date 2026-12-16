@@ -1,0 +1,13 @@
+[package]
+name = "memtrace"
+version = "0.1.0"
+edition = "2024"
+description = "runs the OS image and records which physical frames each instruction touches, for the report's memory heat map"
+
+# not part of the main workspace
+[workspace]
+
+[dependencies]
+ash-asm = { path = "../../ash-asm" }
+ash-emulator = { path = "../../ash-emulator" }
+serde_json = "1"

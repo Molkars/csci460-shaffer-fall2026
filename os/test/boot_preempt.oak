@@ -1,0 +1,4 @@
+boot fn {
+  create_proc(@HOG)
+  create_proc(@QUICK)
+}

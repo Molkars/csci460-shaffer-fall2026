@@ -1,0 +1,11 @@
+[package]
+name = "oakc"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ash-asm.workspace = true
+chisel = { path = "../chisel" }
+
+[dev-dependencies]
+ash-emulator = { path = "../ash-emulator" }

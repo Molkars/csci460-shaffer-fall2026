@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>name</key><string>Report code</string>
+  <key>settings</key>
+  <array>
+    <dict><key>settings</key><dict><key>foreground</key><string>#383a42</string></dict></dict>
+    <dict><key>name</key><string>Comment</string><key>scope</key><string>comment</string>
+      <key>settings</key><dict><key>foreground</key><string>#9a9ca5</string><key>fontStyle</key><string>italic</string></dict></dict>
+    <dict><key>name</key><string>String</string><key>scope</key><string>string</string>
+      <key>settings</key><dict><key>foreground</key><string>#3f9a3c</string></dict></dict>
+    <dict><key>name</key><string>Number</string><key>scope</key><string>constant.numeric, constant.language, constant.character</string>
+      <key>settings</key><dict><key>foreground</key><string>#b76b01</string></dict></dict>
+    <dict><key>name</key><string>Keyword</string><key>scope</key><string>keyword, storage.modifier, keyword.operator.word</string>
+      <key>settings</key><dict><key>foreground</key><string>#a626a4</string><key>fontStyle</key><string>bold</string></dict></dict>
+    <dict><key>name</key><string>Storage</string><key>scope</key><string>storage.type, storage.modifier</string>
+      <key>settings</key><dict><key>foreground</key><string>#a626a4</string><key>fontStyle</key><string>bold</string></dict></dict>
+    <dict><key>name</key><string>Function</string><key>scope</key><string>entity.name.function, support.function, meta.function-call, variable.function</string>
+      <key>settings</key><dict><key>foreground</key><string>#2f6fe4</string></dict></dict>
+    <dict><key>name</key><string>Plain</string><key>scope</key><string>keyword.operator, punctuation.separator, punctuation.terminator, punctuation.accessor, storage.type.numeric, support.type, entity.name.type</string>
+      <key>settings</key><dict><key>foreground</key><string>#383a42</string><key>fontStyle</key><string></string></dict></dict>
+  </array>
+</dict>
+</plist>

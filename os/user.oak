@@ -1,0 +1,22 @@
+SYS_RET static u32
+
+sys_exit asm {
+  mov $d0, 1
+  syscall
+}
+
+sys_yield asm {
+  mov $d0, 2
+  syscall
+}
+
+/// write(fd, buf, len)
+sys_write asm(fd, buf, len) {
+  mov $d0, 3
+  mov $d1, fd
+  mov $d2, buf
+  mov $d3, len
+  syscall
+  mov $d1, @SYS_RET
+  store $d1, $d0
+}

@@ -1,0 +1,265 @@
+/// A tiny shell: reads lines of input.
+///   echo TEXT   prints TEXT
+///   cat NAME    prints the embedded file NAME (oakc --embed NAME=file)
+///   ls          lists the embedded files: name and length in bytes
+///   ps          lists the processes: pid, name, state
+///   run NAME    starts the embedded program NAME (see ls) as a new process
+///   kill PID    stops process PID (one digit, see ps)
+///   exit        ends the shell
+/// anything else prints `?`. The shell keeps to the lower part of the terminal: it
+/// sets a scrolling region from row 34 down, so what it prints scrolls there and
+/// leaves rows 1 to 32 to `gol`. Linked at USER_BASE with os/user.oak:
+///   oakc os/shell.oak --import os/user.oak --base 0x40000000 --emit bin -o shell.bin
+
+CH_NL const = 10
+CH_SPACE const = 32
+CH_ESC const = 27
+CH_BRACKET const = 91
+CH_SEMI const = 59
+CH_R const = 114
+CH_BIGH const = 72
+CH_1 const = 49
+CH_3 const = 51
+CH_4 const = 52
+CH_DOLLAR const = 36
+CH_QUESTION const = 63
+CH_A const = 97
+CH_C const = 99
+CH_E const = 101
+CH_H const = 104
+CH_I const = 105
+CH_O const = 111
+CH_K const = 107
+CH_L const = 108
+CH_N const = 110
+CH_R2 const = 114
+CH_U const = 117
+CH_P const = 112
+CH_S const = 115
+CH_T const = 116
+CH_X const = 120
+
+LINE_MAX const = 63
+
+/// the bytes the last read returned
+BUF static [64 u8]
+/// a chunk of the file being cat-ed
+FBUF static [64 u8]
+/// the line being typed
+LINE static [64 u8]
+LEN static u32
+/// the prompt `$ `, and a newline
+PROMPT static [2 u8]
+NL static [1 u8]
+QUERY static [2 u8]
+/// ESC [ 34 ; r (scroll region from row 34) ESC [ 34 ; 1 H (cursor there)
+LAYOUT static [13 u8]
+/// a pid as a digit and a space, and a space, for ps
+DIGIT static [2 u8]
+/// the record sys_ps fills: name, then state
+PSREC static [32 u8]
+/// the record sys_ls fills: name, then length
+LSREC static [20 u8]
+/// a number being printed in decimal: what is left of it, and its digits so far
+NUM static u32
+DIGITS static [8 u8]
+NDIG static u32
+
+/// confine the shell to the terminal's rows 34 and down, and put the cursor there
+layout fn {
+  LAYOUT[0] = CH_ESC
+  LAYOUT[1] = CH_BRACKET
+  LAYOUT[2] = CH_3
+  LAYOUT[3] = CH_4
+  LAYOUT[4] = CH_SEMI
+  LAYOUT[5] = CH_R
+  LAYOUT[6] = CH_ESC
+  LAYOUT[7] = CH_BRACKET
+  LAYOUT[8] = CH_3
+  LAYOUT[9] = CH_4
+  LAYOUT[10] = CH_SEMI
+  LAYOUT[11] = CH_1
+  LAYOUT[12] = CH_BIGH
+  sys_write!(1, @LAYOUT, 13)
+}
+
+prompt fn {
+  sys_write!(1, @PROMPT, 2)
+}
+
+/// print the file named by LINE[4..LEN]
+cat fn {
+  SYS_RET = LEN - 4
+  sys_open_ret!(@LINE + 4)
+  if SYS_RET == 0xFFFFFFFF {
+    sys_write!(1, @QUERY, 2)
+    return
+  }
+  SYS_FD = SYS_RET
+  loop {
+    sys_read_f!(@FBUF, 64)
+    if SYS_RET == 0 || SYS_RET == 0xFFFFFFFF {
+      break
+    }
+    sys_write_ret!(1, @FBUF)
+  }
+  sys_close_f!
+}
+
+/// how many bytes of the 16 at `at` come before the first NUL
+text_len fn(at: usz) usz {
+  let p = at as ptr u8
+  let n = 0
+  while n < 16 && p[n] != 0 {
+    n += 1
+  }
+  return n
+}
+
+/// the next decimal digit of NUM, counting how many times `div` (a power of ten)
+/// goes into it; leading zeros are skipped
+digit fn(div: usz) {
+  let count = 0
+  let n = NUM
+  while n >= div {
+    n -= div
+    count += 1
+  }
+  NUM = n
+  if count != 0 || NDIG != 0 || div == 1 {
+    DIGITS[NDIG] = 48 + count
+    NDIG += 1
+  }
+}
+
+/// print `n` in decimal (the ISA has no divide, so by repeated subtraction)
+put_number fn(n: usz) {
+  NUM = n
+  NDIG = 0
+  digit(1000000)
+  digit(100000)
+  digit(10000)
+  digit(1000)
+  digit(100)
+  digit(10)
+  digit(1)
+  SYS_RET = NDIG
+  sys_write_ret!(1, @DIGITS)
+}
+
+/// one line per embedded file: `HELLO 79`
+ls fn {
+  DIGIT[1] = CH_SPACE
+  for i < 16 {
+    SYS_ARG = i
+    sys_ls_f!(@LSREC)
+    if SYS_RET == 0xFFFFFFFF {
+      return
+    }
+    SYS_RET = text_len(@LSREC)
+    sys_write_ret!(1, @LSREC)
+    sys_write!(1, @DIGIT + 1, 1)
+    let words = @LSREC as ptr u32
+    put_number(words[4])
+    sys_write!(1, @NL, 1)
+  }
+}
+
+/// start the embedded program named by LINE[4..LEN]
+run fn {
+  SYS_RET = LEN - 4
+  sys_spawn_ret!(@LINE + 4)
+  if SYS_RET == 0xFFFFFFFF {
+    sys_write!(1, @QUERY, 2)
+  }
+}
+
+/// stop the process whose pid is the digit at LINE[5]
+kill fn {
+  let digit = LINE[5]
+  if digit < 48 || digit > 57 {
+    sys_write!(1, @QUERY, 2)
+    return
+  }
+  SYS_ARG = digit - 48
+  sys_kill_f!
+  if SYS_RET == 0xFFFFFFFF {
+    sys_write!(1, @QUERY, 2)
+  }
+}
+
+/// one line per process: `0 SHELL running`
+ps fn {
+  DIGIT[1] = CH_SPACE
+  for pid < 10 {
+    SYS_ARG = pid
+    sys_ps_f!(@PSREC)
+    if SYS_RET == 0xFFFFFFFF {
+      return
+    }
+    DIGIT[0] = 48 + pid
+    sys_write!(1, @DIGIT, 2)
+    SYS_RET = text_len(@PSREC)
+    sys_write_ret!(1, @PSREC)
+    sys_write!(1, @DIGIT + 1, 1)
+    SYS_RET = text_len(@PSREC + 16)
+    sys_write_ret!(1, @PSREC + 16)
+    sys_write!(1, @NL, 1)
+  }
+}
+
+/// run the line in LINE[0..LEN]
+run_line fn {
+  let len = LEN
+  if len >= 4 && LINE[0] == CH_E && LINE[1] == CH_C && LINE[2] == CH_H && LINE[3] == CH_O {
+    if len > 5 {
+      SYS_RET = len - 5
+      sys_write_ret!(1, @LINE + 5)
+    }
+    sys_write!(1, @NL, 1)
+  } else if len == 4 && LINE[0] == CH_E && LINE[1] == CH_X && LINE[2] == CH_I && LINE[3] == CH_T {
+    sys_exit!
+  } else if len > 4 && LINE[0] == CH_C && LINE[1] == CH_A && LINE[2] == CH_T && LINE[3] == CH_SPACE {
+    cat()
+  } else if len == 2 && LINE[0] == CH_P && LINE[1] == CH_S {
+    ps()
+  } else if len > 4 && LINE[0] == CH_R2 && LINE[1] == CH_U && LINE[2] == CH_N && LINE[3] == CH_SPACE {
+    run()
+  } else if len == 6 && LINE[0] == CH_K && LINE[1] == CH_I && LINE[2] == CH_L && LINE[3] == CH_L && LINE[4] == CH_SPACE {
+    kill()
+  } else if len == 2 && LINE[0] == CH_L && LINE[1] == CH_S {
+    ls()
+  } else if len > 0 {
+    sys_write!(1, @QUERY, 2)
+  }
+}
+
+_entry fn {
+  PROMPT[0] = CH_DOLLAR
+  PROMPT[1] = CH_SPACE
+  NL[0] = CH_NL
+  QUERY[0] = CH_QUESTION
+  QUERY[1] = CH_NL
+  LEN = 0
+  layout()
+  prompt()
+  loop {
+    sys_read!(0, @BUF, 64)
+    let n = SYS_RET
+    if n == 0 {
+      sys_yield!
+      continue
+    }
+    for i < n {
+      let c = BUF[i]
+      if c == CH_NL {
+        run_line()
+        LEN = 0
+        prompt()
+      } else if LEN < LINE_MAX {
+        LINE[LEN] = c
+        LEN += 1
+      }
+    }
+  }
+}

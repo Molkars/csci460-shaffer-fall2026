@@ -1,0 +1,7 @@
+/// writes `Q` and exits straight away
+MSG static [1 u8]
+_entry fn {
+  MSG[0] = 81
+  sys_write!(1, @MSG, 1)
+  sys_exit!
+}

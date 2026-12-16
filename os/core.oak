@@ -1,0 +1,10 @@
+usz union(u32)
+
+debug asm {
+  debug
+}
+
+halt asm {
+  mov $d0, 1
+  ctlw $cflags
+}

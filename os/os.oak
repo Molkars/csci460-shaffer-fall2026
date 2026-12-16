@@ -1,0 +1,602 @@
+PAGE_SIZE const = 0x1000
+PAGE_ENTRIES const = 1024
+
+PTE_PRESENT const = 1
+PTE_WRITABLE const = 2
+PTE_USER const = 4
+PTE_FRAME const = 0xFFFFF000
+/// an untouched user page: it gets a zeroed frame on first touch
+PTE_ZERO const = 16
+
+USER_BASE const = 0x40000000
+USER_STACK_TOP const = 0x80000000
+
+MAX_PROCS const = 64
+
+MAX_FRAMES const = 1024
+FREE_FRAME const = 0xFFFFFFFF
+
+TIMER_QUANTUM const = 2000
+
+/// system calls: number in $d0, arguments in $d1.., result in $d0 (-1 is an error)
+SYS_EXIT const = 1
+SYS_YIELD const = 2
+SYS_WRITE const = 3
+
+PAGE_DIR_TABLE static [PAGE_ENTRIES MemPageEntry]
+KERNEL_TABLES static ptr MemPageEntry
+KERNEL_DIR_ENTRIES static usz
+KERNEL_STACK static [PAGE_SIZE u8]
+PROC_DIR static [128 ptr ProcessControlBlock]
+INTERRUPT_TABLE static [32 usz]
+SYSCALL_TABLE static [256 fn()]
+
+FRAME_INFO static [MAX_FRAMES FrameInfo]
+FAULT_ADDR static usz
+
+MEMSIZE static usz
+PORTS static ptr Ports
+KERNEL_CONTEXT static Context
+CURRENT_CTX static ptr Context
+CURRENT_PID static usz
+NEXT_NONPRESENT_FRAME static ptr MemPageEntry
+NEXT_PID static usz
+
+MemPageEntry union(u32) {
+  base: 20
+  padding: _
+  user_accessible: 1
+  writable: 1
+  present: 1
+}
+
+Ports struct(192) {
+  /// unused here; keeps the port layout
+  disk_command: usz,
+  disk_addr: usz,
+  disk_block: usz,
+  timer: usz,
+  input: usz,
+  output: u8,
+}
+
+FrameInfo struct {
+  dir: usz,
+  va: usz,
+}
+
+STATUS_READY const = 1
+STATUS_EXITED const = 3
+
+Context struct {
+  flags: usz,
+  d0: usz,
+  d1: usz,
+  d2: usz,
+  d3: usz,
+  d4: usz,
+  sp: usz,
+  fp: usz,
+  pc: usz,
+  cdir: usz,
+  epr: usz,
+}
+
+/// the context comes first, so a PCB pointer is also a Context pointer
+ProcessControlBlock struct(512) {
+  context: Context,
+  pid: usz,
+  status: usz,
+  page_dir_phys: usz,
+}
+
+_entry fn "nude" {
+  asm {
+    // the emulator puts the size of memory at address 0 at startup
+    mov $d0, 0
+    load $d1, $d0
+    mov $d0, @MEMSIZE
+    store $d0, $d1
+
+    mov $fp, @KERNEL_STACK + PAGE_SIZE
+    mov $sp, $fp
+  }
+
+  PORTS = (MEMSIZE - 24) as ptr Ports
+  setup_page_tables()
+
+  const for i < 32 {
+    INTERRUPT_TABLE[i] = trap_handler
+  }
+  asm {
+    mov $d0, @INTERRUPT_TABLE
+    ctlw $cvt
+  }
+
+  asm {
+    mov $d0, @PAGE_DIR_TABLE
+    ctlw $cdir
+    mov $d0, 1
+    ctlw $cpr
+  }
+
+  CURRENT_CTX = &KERNEL_CONTEXT
+
+  init_syscalls()
+  boot()
+  start()
+}
+
+start fn {
+  CURRENT_PID = NEXT_PID - 1
+  schedule()
+  // interrupts stay off until the iret in exit! drops into the first process
+  asm {
+    mov $d0, 2
+    ctlw $cflags
+  }
+  PORTS[0].timer = TIMER_QUANTUM
+  asm {
+    exit!
+  }
+}
+
+setup_page_tables fn {
+  let frames = MEMSIZE >> 12
+  let tables = (frames + PAGE_ENTRIES - 1) >> 10
+  let tables_frame = IMAGE_END! >> 12
+  let end_frame = tables_frame + tables
+  KERNEL_TABLES = IMAGE_END!
+  KERNEL_DIR_ENTRIES = tables
+
+  for t : 0 < tables {
+    PAGE_DIR_TABLE[t] = {:MemPageEntry .base = tables_frame + t, .user_accessible = 0, .writable = 1, .present = 1}
+  }
+
+  // frame 0 stays unmapped: memory is zero-filled, so KERNEL_TABLES[0] is non-present
+  for i : 1 < end_frame {
+    let e = KERNEL_TABLES + i
+    e.base = i
+    e.user_accessible = 0
+    e.writable = 0
+    e.present = 1
+  }
+  for i : (DATA_START! >> 12) < end_frame {
+    let e = KERNEL_TABLES + i
+    e.writable = 1
+  }
+  // the last frame holds the emulator's console ports
+  let last = KERNEL_TABLES + (frames - 1)
+  last.base = frames - 1
+  last.user_accessible = 0
+  last.writable = 1
+  last.present = 1
+  NEXT_NONPRESENT_FRAME = KERNEL_TABLES + end_frame
+}
+
+get_pcb fn(pid: usz) ptr ProcessControlBlock {
+  if pid >= MAX_PROCS {
+    debug!
+    halt!
+  }
+  let slot = pid >> 6
+  let frame = PROC_DIR[slot]
+  if frame == null {
+    PROC_DIR[slot] = alloc_frame() as ptr ProcessControlBlock
+    frame = PROC_DIR[slot]
+  }
+  return frame + (pid & 0b11_1111)
+}
+
+pte_lookup fn(dir: usz, va: usz, create: usz) ptr u32 {
+  let d = dir as ptr u32
+  let i = va >> 22
+  if (d[i] & PTE_PRESENT) == 0 {
+    if create == 0 {
+      return null
+    }
+    d[i] = alloc_frame() | PTE_USER | PTE_WRITABLE | PTE_PRESENT
+  }
+  if (d[i] & PTE_USER) == 0 {
+    return null
+  }
+  let table = (d[i] & PTE_FRAME) as ptr u32
+  return table + ((va >> 12) & 0b0011_1111_1111)
+}
+
+translate_virtual_address fn(dir: usz, va: usz, write: usz) usz {
+  let pte = pte_lookup(dir, va, 0)
+  if pte == null {
+    return 0
+  }
+  let entry = pte[0]
+  if (entry & PTE_PRESENT) == 0 {
+    if page_in(dir, va) == 0 {
+      return 0
+    }
+    entry = pte[0]
+  }
+  if (entry & PTE_USER) == 0 {
+    return 0
+  }
+  if write != 0 {
+    if (entry & PTE_WRITABLE) == 0 {
+      return 0
+    }
+  }
+  return (entry & PTE_FRAME) | (va & 0b1111_1111_1111)
+}
+
+map_user_page fn(dir: usz, va: usz, frame: usz, writable: usz) {
+  let pte = pte_lookup(dir, va, 1)
+  let flags = PTE_USER | PTE_PRESENT
+  if writable != 0 {
+    flags |= PTE_WRITABLE
+  }
+  pte[0] = frame | flags
+  claim_frame(frame, dir, va)
+}
+
+map_lazy_page fn(dir: usz, va: usz, writable: usz) {
+  let pte = pte_lookup(dir, va, 1)
+  let flags = PTE_USER | PTE_ZERO
+  if writable != 0 {
+    flags |= PTE_WRITABLE
+  }
+  pte[0] = flags
+}
+
+copy_bytes fn(dst: usz, src: usz, n: usz) {
+  let d = dst as ptr u8
+  let s = src as ptr u8
+  for i < n {
+    d[i] = s[i]
+  }
+}
+
+create_proc fn(image: usz) usz {
+  let pid = NEXT_PID
+  NEXT_PID += 1
+  let pcb = get_pcb(pid)
+
+  let dir = alloc_frame()
+  let d = dir as ptr u32
+  let k = @PAGE_DIR_TABLE as ptr u32
+  for i < KERNEL_DIR_ENTRIES {
+    d[i] = k[i]
+  }
+
+  let header = image as ptr u32
+  let entry = header[1]
+  let file_base = header[2]
+  let code_base = header[4]
+  let bytes = image as ptr u8
+  let sections = bytes[12]
+  for s < sections {
+    let sec = (image + 128 + (s << 5)) as ptr u32
+    let filesize = sec[2]
+    let memsize = sec[3]
+    let base = sec[4]
+    let perm = sec[5] & 0xFF
+    let pages = (memsize + 0xFFF) >> 12
+    for p < pages {
+      let offset = p << 12
+      if offset < filesize {
+        let frame = take_frame()
+        let n = filesize - offset
+        if n > PAGE_SIZE {
+          n = PAGE_SIZE
+        }
+        copy_bytes(frame, image + file_base + base + offset, n)
+        map_user_page(dir, code_base + base + offset, frame, perm & 2)
+      } else {
+        // nothing in the file: a zero page, given a frame when first touched
+        map_lazy_page(dir, code_base + base + offset, perm & 2)
+      }
+    }
+  }
+  map_user_page(dir, USER_STACK_TOP - PAGE_SIZE, take_frame(), 1)
+
+  pcb.pid = pid
+  pcb.status = STATUS_READY
+  pcb.page_dir_phys = dir
+  pcb.context.flags = 0
+  pcb.context.d0 = 0
+  pcb.context.d1 = 0
+  pcb.context.d2 = 0
+  pcb.context.d3 = 0
+  pcb.context.d4 = 0
+  pcb.context.pc = entry
+  pcb.context.sp = USER_STACK_TOP
+  pcb.context.fp = USER_STACK_TOP
+  pcb.context.cdir = dir
+  pcb.context.epr = 2
+  return pid
+}
+
+alloc_frame fn() usz {
+  return take_frame()
+}
+
+take_frame fn() usz {
+  // the last frame is reserved for the console ports
+  let limit = (MEMSIZE >> 12) - 1
+  if limit > MAX_FRAMES {
+    limit = MAX_FRAMES
+  }
+  let used = NEXT_NONPRESENT_FRAME - KERNEL_TABLES
+  if used < limit {
+    let out = NEXT_NONPRESENT_FRAME
+    out.base = used
+    out.user_accessible = 0
+    out.writable = 1
+    out.present = 1
+    NEXT_NONPRESENT_FRAME += 1
+    return out.base << 12
+  }
+
+  for f : 1 < used {
+    let info = &FRAME_INFO[f]
+    if info.dir == 0 {
+      if info.va == FREE_FRAME {
+        info.va = 0
+        zero_frame(f << 12)
+        return f << 12
+      }
+    }
+  }
+  debug!
+  halt!
+  return 0
+}
+
+zero_frame fn(frame: usz) {
+  let words = frame as ptr u32
+  for i < 1024 {
+    words[i] = 0
+  }
+}
+
+page_in fn(dir: usz, va: usz) usz {
+  let pte = pte_lookup(dir, va, 0)
+  if pte == null {
+    return 0
+  }
+  let entry = pte[0]
+  if (entry & PTE_PRESENT) != 0 || (entry & PTE_ZERO) == 0 {
+    return 0
+  }
+  let frame = take_frame()
+  pte[0] = frame | (entry & (PTE_USER | PTE_WRITABLE)) | PTE_PRESENT
+  claim_frame(frame, dir, va)
+  return 1
+}
+
+claim_frame fn(frame: usz, dir: usz, va: usz) {
+  let info = &FRAME_INFO[frame >> 12]
+  info.dir = dir
+  info.va = va & PTE_FRAME
+}
+
+free_user_frames fn(dir: usz) {
+  let used = NEXT_NONPRESENT_FRAME - KERNEL_TABLES
+  for f : 1 < used {
+    let info = &FRAME_INFO[f]
+    if info.dir == dir {
+      info.dir = 0
+      info.va = FREE_FRAME
+    }
+  }
+}
+
+schedule fn {
+  let n = NEXT_PID
+  for i : 1 <= n {
+    let pid = CURRENT_PID + i
+    if pid >= n {
+      pid -= n
+    }
+    let pcb = get_pcb(pid)
+    if pcb.status == STATUS_READY {
+      CURRENT_PID = pid
+      CURRENT_CTX = pcb as ptr Context
+      return
+    }
+  }
+  halt!
+}
+
+exit_current fn {
+  let pcb = get_pcb(CURRENT_PID)
+  pcb.status = STATUS_EXITED
+  release_process(pcb)
+  schedule()
+}
+
+release_process fn(pcb: ptr ProcessControlBlock) {
+  let dir = pcb.page_dir_phys
+  let d = dir as ptr u32
+  for i : KERNEL_DIR_ENTRIES < PAGE_ENTRIES {
+    if (d[i] & PTE_PRESENT) != 0 {
+      free_frame(d[i] & PTE_FRAME)
+    }
+  }
+  free_user_frames(dir)
+  free_frame(dir)
+}
+
+free_frame fn(frame: usz) {
+  let info = &FRAME_INFO[frame >> 12]
+  info.dir = 0
+  info.va = FREE_FRAME
+}
+
+init_syscalls fn {
+  for i < 256 {
+    SYSCALL_TABLE[i] = sys_bad
+  }
+  SYSCALL_TABLE[SYS_EXIT] = sys_exit
+  SYSCALL_TABLE[SYS_YIELD] = sys_yield
+  SYSCALL_TABLE[SYS_WRITE] = sys_write
+}
+
+trap_handler fn "nude" {
+  enter!
+  dispatch_interrupt()
+  exit!
+}
+
+dispatch_interrupt fn {
+  match (asm { ctlr $cr }) {
+    0 => page_fault_handler()
+    1 => fault_handler()
+    8 => fault_handler()
+    16 => syscall_handler()
+    // timer: quantum used up
+    17 => schedule()
+    _ => {
+      debug!
+      halt!
+    }
+  }
+}
+
+page_fault_handler fn {
+  asm {
+    ctlr $cx
+    mov $d1, @FAULT_ADDR
+    store $d1, $d0
+  }
+  match (asm { ctlr $epr }) {
+    2 => {
+      let ctx = CURRENT_CTX
+      if page_in(ctx.cdir, FAULT_ADDR) == 0 {
+        exit_current()
+      }
+    }
+    _ => {
+      debug!
+      halt!
+    }
+  }
+}
+
+fault_handler fn {
+  match (asm { ctlr $epr }) {
+    2 => exit_current()
+    _ => {
+      debug!
+      halt!
+    }
+  }
+}
+
+syscall_handler fn {
+  let ctx = CURRENT_CTX
+  let number = ctx.d0
+  if number >= 256 {
+    number = 0
+  }
+  let handler = SYSCALL_TABLE[number]
+  handler()
+}
+
+sys_bad fn {
+  let ctx = CURRENT_CTX
+  ctx.d0 = 0xFFFFFFFF
+}
+
+sys_exit fn {
+  exit_current()
+}
+
+sys_yield fn {
+  schedule()
+}
+
+sys_write fn {
+  let ctx = CURRENT_CTX
+  let fd = ctx.d1
+  let buf = ctx.d2
+  let len = ctx.d3
+  ctx.d0 = 0xFFFFFFFF
+  if fd != 1 && fd != 2 {
+    return
+  }
+  for i < len {
+    let pa = translate_virtual_address(ctx.cdir, buf + i, 0)
+    if pa == 0 {
+      return
+    }
+    let c = pa as ptr u8
+    PORTS[0].output = c[0]
+  }
+  ctx.d0 = len
+}
+
+/// save the context into *CURRENT_CTX and switch to the kernel stack
+enter asm {
+  mov $s, @CURRENT_CTX
+  load $s, $s
+  store $s, $flags
+  add $s, 4
+  store $s, $d0
+  add $s, 4
+  store $s, $d1
+  add $s, 4
+  store $s, $d2
+  add $s, 4
+  store $s, $d3
+  add $s, 4
+  store $s, $d4
+  add $s, 4
+  store $s, $sp
+  add $s, 4
+  store $s, $fp
+  add $s, 4
+  ctlr $epc
+  store $s, $d0
+  add $s, 4
+  ctlr $cdir
+  store $s, $d0
+  add $s, 4
+  ctlr $epr
+  store $s, $d0
+  mov $fp, @KERNEL_STACK + PAGE_SIZE
+  mov $sp, $fp
+  mov $s, @CURRENT_CTX
+  load $s, $s
+  add $s, 4
+  load $d0, $s
+}
+
+exit asm {
+  mov $s, @CURRENT_CTX
+  load $s, $s
+  add $s, Context.$size - 4
+  load $d0, $s
+  ctlw $epr
+  sub $s, 4
+  load $d0, $s
+  ctlw $cdir
+  sub $s, 4
+  load $d0, $s
+  ctlw $epc
+  sub $s, 4
+  load $fp, $s
+  sub $s, 4
+  load $sp, $s
+  sub $s, 4
+  load $d4, $s
+  sub $s, 4
+  load $d3, $s
+  sub $s, 4
+  load $d2, $s
+  sub $s, 4
+  load $d1, $s
+  sub $s, 4
+  load $d0, $s
+  sub $s, 4
+  load $flags, $s
+  iret
+}

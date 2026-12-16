@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Oak Language Specification (draft 0.1)</title>
+<style>
+:root{--bg:#fbfbfa;--fg:#1c1e21;--mut:#5d6470;--rule:#d9dce1;--code:#f1f2f4;--acc:#1d4ed8;
+--c:#0f766e;--l:#9a6700;--r:#b42318;--i:#6b21a8;--d:#c2410c;--ok:#15803d;--part:#a16207;--miss:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e4e6ea;--mut:#9aa3b0;--rule:#2d3138;--code:#1e2126;--acc:#7aa2ff;
+--c:#4fd1c5;--l:#f0b429;--r:#ff7b72;--i:#c4a1ff;--d:#ffa657;--ok:#56d364;--part:#e3b341;--miss:#ff7b72}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:100vh}
+nav{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:1.2rem 1rem 3rem;border-right:1px solid var(--rule);font-size:.88rem}
+nav h1{font-size:1rem;margin:0 0 .6rem}
+ul.toc{list-style:none;margin:0;padding:0}
+ul.toc li{margin:.12rem 0}
+ul.toc li.l3{padding-left:1rem;font-size:.84rem}
+ul.toc a{color:var(--fg);text-decoration:none}
+ul.toc a:hover{color:var(--acc);text-decoration:underline}
+main{padding:2rem 3rem 6rem;max-width:62rem}
+h1.title{font-size:2.1rem;margin:.2rem 0}
+h2{font-size:1.5rem;margin:3rem 0 .6rem;padding-top:.6rem;border-top:1px solid var(--rule)}
+h3{font-size:1.15rem;margin:2rem 0 .4rem}
+h4{font-size:1rem;margin:1.4rem 0 .3rem}
+h2 a.a,h3 a.a{color:var(--mut);text-decoration:none;margin-left:.4rem;font-weight:400;opacity:.0}
+h2:hover a.a,h3:hover a.a{opacity:1}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:.88em}
+code{background:var(--code);padding:.08em .32em;border-radius:3px}
+pre{background:var(--code);border:1px solid var(--rule);border-radius:6px;padding:.8rem 1rem;overflow:auto;line-height:1.45;margin:.8rem 0}
+pre code{background:none;padding:0;font-size:.85rem}
+table{border-collapse:collapse;margin:1rem 0;width:100%;font-size:.92rem}
+th,td{border:1px solid var(--rule);padding:.35rem .6rem;text-align:left;vertical-align:top}
+th{background:var(--code)}
+td code{white-space:nowrap}
+td.wrapcode code{white-space:normal}
+blockquote,.note{border-left:4px solid var(--acc);background:var(--code);margin:1rem 0;padding:.5rem 1rem;border-radius:0 6px 6px 0}
+.dn{border-left-color:var(--d)}
+.warn{border-left-color:var(--miss)}
+.ph{display:inline-block;font:700 .66rem/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;padding:.22rem .4rem;border-radius:4px;color:#fff;vertical-align:middle;margin-right:.2rem}
+.ph.c{background:var(--c)}.ph.l{background:var(--l)}.ph.r{background:var(--r)}.ph.i{background:var(--i)}.ph.d{background:var(--d)}
+.st{font-weight:700;font-size:.82rem;white-space:nowrap}
+.st.ok{color:var(--ok)}.st.part{color:var(--part)}.st.miss{color:var(--miss)}
+.t-com{color:#6a737d;font-style:italic}.t-str{color:#0a7d3e}.t-reg{color:#b35900}.t-num{color:#1d4ed8}
+.t-mac{color:#a21caf}.t-adr{color:#a21caf}.t-kw{color:#cf222e;font-weight:600}.t-ty{color:#0b7285}
+.e-com{color:#6a737d;font-style:italic}.e-str{color:#0a7d3e}.e-tok{color:#b35900}.e-def{color:#1d4ed8;font-weight:700}.e-nt{color:var(--fg)}
+@media (prefers-color-scheme:dark){.t-com,.e-com{color:#8b949e}.t-str,.e-str{color:#7ee787}.t-reg,.e-tok{color:#ffa657}.t-num,.e-def{color:#79c0ff}.t-mac,.t-adr{color:#d2a8ff}.t-kw{color:#ff7b72}.t-ty{color:#56d4dd}}
+.legend span{margin-right:1rem}
+footer{margin-top:4rem;color:var(--mut);font-size:.85rem;border-top:1px solid var(--rule);padding-top:1rem}
+@media (max-width:900px){.wrap{display:block}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}main{padding:1.2rem}}
+@media print{nav{display:none}.wrap{display:block}main{max-width:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+<h1>Oak specification</h1>
+<ul class="toc">
+<li class="l2"><a href="#overview">1. Overview and translation model</a></li>
+<li class="l3"><a href="#cli">1.1 The tool</a></li>
+<li class="l3"><a href="#example">1.2 A first program</a></li>
+<li class="l2"><a href="#lexical">2. Lexical structure</a></li>
+<li class="l3"><a href="#lex-ws">2.1 Whitespace and comments</a></li>
+<li class="l3"><a href="#lex-tokens">2.2 Tokens</a></li>
+<li class="l3"><a href="#lex-kw">2.3 Keywords and reserved names</a></li>
+<li class="l3"><a href="#lex-bang">2.4 Line structure, the bang suffix, and the dot</a></li>
+<li class="l2"><a href="#grammar">3. Syntax (EBNF)</a></li>
+<li class="l3"><a href="#g-decl">3.1 Declarations</a></li>
+<li class="l3"><a href="#g-stmt">3.2 Statements</a></li>
+<li class="l3"><a href="#g-asm">3.3 Asm blocks</a></li>
+<li class="l3"><a href="#g-expr">3.4 Expressions</a></li>
+<li class="l3"><a href="#g-ts">3.5 Relation to the tree-sitter grammar</a></li>
+<li class="l2"><a href="#types">4. Types and values</a></li>
+<li class="l3"><a href="#ty-storage">4.1 Storage types</a></li>
+<li class="l3"><a href="#ty-ct">4.2 Compile-time kinds</a></li>
+<li class="l3"><a href="#ty-union">4.3 Unions (bit-field newtypes)</a></li>
+<li class="l3"><a href="#ty-struct">4.4 Structs</a></li>
+<li class="l2"><a href="#compile">5. Compile-time features</a></li>
+<li class="l3"><a href="#ct-decls">5.1 Declarations and name resolution</a></li>
+<li class="l3"><a href="#ct-const">5.2 const declarations and constant folding</a></li>
+<li class="l3"><a href="#ct-if">5.3 const if and type tests</a></li>
+<li class="l3"><a href="#ct-for">5.4 const for unrolling</a></li>
+<li class="l3"><a href="#ct-layout">5.5 Layout properties and sizes</a></li>
+<li class="l3"><a href="#ct-asm">5.6 asm functions and macros</a></li>
+<li class="l3"><a href="#ct-checks">5.7 Compile-time checks on declarations</a></li>
+<li class="l3"><a href="#ct-typeck">5.8 Type-checking summary</a></li>
+<li class="l3"><a href="#ct-lit">5.9 Union literals</a></li>
+<li class="l3"><a href="#ct-order">5.10 Output order</a></li>
+<li class="l2"><a href="#link">6. Link-time features</a></li>
+<li class="l3"><a href="#lk-sections">6.1 Sections, addresses and layout symbols</a></li>
+<li class="l3"><a href="#lk-const">6.2 const { } blocks</a></li>
+<li class="l3"><a href="#lk-promote">6.3 Link-time values in function bodies</a></li>
+<li class="l3"><a href="#lk-asm">6.4 What the assembler resolves</a></li>
+<li class="l2"><a href="#runtime">7. Run-time features</a></li>
+<li class="l3"><a href="#rt-statics">7.1 Statics and their storage</a></li>
+<li class="l3"><a href="#rt-fn">7.2 Functions, frames and the calling convention</a></li>
+<li class="l3"><a href="#rt-locals">7.3 Locals: let</a></li>
+<li class="l3"><a href="#rt-cf">7.4 Control flow</a></li>
+<li class="l3"><a href="#rt-expr">7.5 Run-time expressions</a></li>
+<li class="l3"><a href="#rt-store">7.6 Assignment and places</a></li>
+<li class="l3"><a href="#rt-ptr">7.7 Pointers, indexing, field and bit-field access</a></li>
+<li class="l3"><a href="#rt-lit">7.8 Struct and runtime union literals</a></li>
+<li class="l3"><a href="#rt-asm">7.9 Inline assembly</a></li>
+<li class="l3"><a href="#rt-irq">7.10 Interrupts, traps and privileged code</a></li>
+<li class="l3"><a href="#rt-agg">7.11 Structs as values</a></li>
+<li class="l2"><a href="#conformance">8. Conformance table</a></li>
+<li class="l2"><a href="#gaps">9. Gaps in runtime features</a></li>
+<li class="l2"><a href="#ambig">10. Ambiguities resolved by this document</a></li>
+<li class="l2"><a href="#decisions">11. Decisions needed</a></li>
+</ul>
+</nav>
+<main>
+
+<h1 class="title">The Oak Language</h1>
+<p><b>Specification, draft 0.1.</b> Derived from the implementation in this repository: lexer, parser and AST in <code>ash-asm/src/lang</code>, the compiler <code>oakc/src/lib.rs</code> with its tests, the tree-sitter grammar, the hover documentation of <code>oak-lsp</code>, and the sample programs in <code>os/</code>. Working copy based on commit <code>97c3e98</code> (oakc: arrays of pointers, index through pointer locals).</p>
+
+<div class="note">
+<p><b>Conventions.</b> The words MUST, MUST NOT, MAY and SHOULD are used in the RFC 2119 sense where behaviour is settled. Where the only authority for a rule is what <code>oakc</code> currently does, the rule is marked <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span>: it is documented as observed and may change. Every semantic feature carries the phase in which it takes effect:</p>
+<p class="legend"><span class="ph c" title="compile-time">COMPILE</span> compile time (<code>oakc</code> evaluates it; nothing remains at run time) &nbsp; <span class="ph l" title="link-time">LINK</span> link time (the assembler resolves it once sections are laid out and labels have addresses) &nbsp; <span class="ph r" title="runtime">RUN</span> run time (code is generated; it happens when the program runs). Open language-design questions are marked <span class="ph d">DECISION NEEDED</span> and collected in <a href="#decisions">section 11</a>.</p>
+</div>
+
+<h2 id="overview">1. Overview and translation model</h2>
+
+<p>Oak is a small, statically typed systems language for the <b>ash</b> 32-bit machine. A program is a flat list of named declarations. There is no module system, no heap, no floating point and no operating-system interface other than what the program does with raw instructions. Oak is designed for writing a kernel: it can define the bit layout of a page-table entry, place statics on page boundaries, build page tables with unrolled loops, and fall back to inline assembly wherever the language stops.</p>
+
+<p>Translation proceeds in three phases. Each feature of the language belongs to exactly one of them.</p>
+<table>
+<tr><th>Phase</th><th>Performed by</th><th>What happens</th></tr>
+<tr><td><span class="ph c" title="compile-time">COMPILE</span> compile time</td><td><code>oakc</code></td><td>Parsing; constant evaluation (all arithmetic on <code>const</code>s, struct and union layout, <code>const if</code>, <code>const for</code> unrolling, <code>asm</code> function expansion); type and name checking; code generation to ash assembly text. All diagnostics of the language are produced here (except range checks the assembler makes, see 6.4).</td></tr>
+<tr><td><span class="ph l" title="link-time">LINK</span> link time</td><td><code>ash-asm</code> assembler</td><td>Section layout (<code>.text</code>, <code>.data</code>, <code>.bss</code>); assignment of absolute addresses to labels (every fn and every static); evaluation of address expressions such as <code>(@TABLE &gt;&gt; 12)</code>; the layout symbols <code>__text_start</code> &hellip; <code>__image_end</code>; encoding.</td></tr>
+<tr><td><span class="ph r" title="runtime">RUN</span> run time</td><td>the ash CPU</td><td>Execution of the generated code: loads and stores of statics, stack frames, calls, branches, loops, pointer dereference, inline assembly.</td></tr>
+</table>
+
+<p>A program MUST define a function named <code>_entry</code> to be turned into a binary (<code>--emit bin</code>); <code>--emit asm</code> does not require it. The compiler emits <code>_entry</code> first so that it is at the lowest code address; the binary's entry point is the label <code>_entry</code>.</p>
+
+<h3 id="cli">1.1 The tool</h3>
+<pre class="plain"><code>oakc &lt;input.oak&gt; [--emit asm|bin] [-o &lt;output&gt;] [--map &lt;file&gt;] [--no-core]
+  --emit asm   print ash assembly (default; stdout unless -o)
+  --emit bin   assemble to a loadable ash binary (requires -o)
+  --map FILE   with --emit bin: write a source map (oakmap 1: addr, file, line, fn per statement)
+  --no-core    do not implicitly import core.oak from the input's directory</code></pre>
+<p><span class="ph c" title="compile-time">COMPILE</span> If a file named <code>core.oak</code> exists beside the input, it is parsed first and its declarations join the program's single global namespace (a duplicate name across the two files is the ordinary &ldquo;already declared&rdquo; error). There is no <code>import</code> syntax. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+<p><span class="ph c" title="compile-time">COMPILE</span> Output is produced only if no diagnostic of any kind was reported. Parsing recovers at statement boundaries so that several errors are reported in one run, and a declaration that failed to parse suppresses follow-on diagnostics about references to it.</p>
+
+<h3 id="example">1.2 A first program</h3>
+<pre class="oak"><code>PAGE_SIZE <span class="t-kw">const</span> = <span class="t-num">0x1000</span>                      <span class="t-com">// compile-time constant</span>
+
+MemPageEntry <span class="t-kw">union</span>(<span class="t-ty">u32</span>) {                     <span class="t-com">// bit-field layout, most significant field first</span>
+  base: <span class="t-num">20</span>
+  padding: _
+  writable: <span class="t-num">1</span>
+  present: <span class="t-num">1</span>
+}
+
+TABLE <span class="t-kw">static</span> [<span class="t-num">1024</span> MemPageEntry]              <span class="t-com">// zeroed storage, page aligned (4096 bytes)</span>
+STACK <span class="t-kw">static</span> [<span class="t-num">4096</span> <span class="t-ty">u8</span>]
+halt <span class="t-kw">asm</span> { mov <span class="t-reg">$d0</span>, <span class="t-num">1</span>
+           ctlw <span class="t-reg">$cflags</span> }
+
+_entry <span class="t-kw">fn</span> <span class="t-str">"nude"</span> {                            <span class="t-com">// no compiler-added code around the body</span>
+  <span class="t-kw">asm</span> {
+    mov <span class="t-reg">$fp</span>, <span class="t-adr">@STACK</span> + PAGE_SIZE               <span class="t-com">// @STACK is a link-time address</span>
+    mov <span class="t-reg">$sp</span>, <span class="t-reg">$fp</span>
+  }
+  <span class="t-kw">const</span> <span class="t-kw">for</span> i &lt; <span class="t-num">4</span> {                           <span class="t-com">// unrolled at compile time</span>
+    TABLE[i] = {:MemPageEntry .base = i, .writable = <span class="t-num">1</span>, .present = <span class="t-num">1</span>}
+  }
+  <span class="t-mac">halt!</span>
+}</code></pre>
+
+<h2 id="lexical">2. Lexical structure</h2>
+
+<p>A source file is UTF-8 text. It is converted to a token stream; whitespace and comments separate tokens and are otherwise discarded, except that <b>line breaks are significant tokens</b> (2.4).</p>
+
+<h3 id="lex-ws">2.1 Whitespace and comments</h3>
+<ul>
+<li>Space, tab and carriage return are insignificant whitespace.</li>
+<li>A line break is a <code>NEWLINE</code> token. Consecutive line breaks (including blank and comment-only lines) collapse into one, and leading line breaks of the file are dropped.</li>
+<li><code>// &hellip;</code> is a line comment, to the end of the line (the line break itself remains). <code>/// &hellip;</code> is an ordinary line comment; by convention it documents the following declaration and the language server shows it on hover.</li>
+<li><code>/* &hellip; */</code> is a block comment. Block comments <b>do not nest</b>; an unterminated block comment is an error. A block comment containing line breaks does not produce a <code>NEWLINE</code>.</li>
+</ul>
+
+<h3 id="lex-tokens">2.2 Tokens</h3>
+<table>
+<tr><th>Token</th><th>Form</th><th>Notes</th></tr>
+<tr><td><code>IDENT</code></td><td><code>(alphabetic | "_") (alphanumeric | "_")*</code></td><td>Unicode alphabetic/alphanumeric (the tree-sitter grammar is ASCII-only, see <a href="#decisions">DN-21</a>). The identifier <code>_</code> alone is an ordinary identifier lexically; the parser gives it meaning in union fields and <code>match</code> arms.</td></tr>
+<tr><td><code>PROPERTY</code></td><td><code>"$" IDENT</code>, only directly after a <code>.</code></td><td>A compile-time property name (<code>.$size</code>, <code>.$mask</code>). The lexer reads every <code>$name</code> as a register token; after a <code>.</code> the parser takes a non-empty <code>$name</code> as a property instead, so <code>Context.$size</code> and <code>mov $d0, $d1</code> do not interfere, also inside <code>asm { }</code> bodies. The property names are fixed by the compiler (below); any other is an error with a suggestion.</td></tr>
+<tr><td><code>REG</code></td><td><code>"$" (alphanumeric | "_")*</code></td><td>A data register (<code>$d0</code>, <code>$sp</code>, <code>$pc</code>&hellip;) or control register (<code>$cdir</code>&hellip;). Case-insensitive. A bare <code>$</code> lexes but is rejected as an unknown register.</td></tr>
+<tr><td><code>INT</code></td><td><code>0x</code>hex, <code>0b</code>binary, <code>0o</code>octal, or decimal digits</td><td><code>_</code> may appear anywhere in the digits (<code>0xFFFF_F000</code>). The value must fit in 64 bits unsigned. A literal above <code>0xFFFFFFFF</code> is a compile error (&ldquo;does not fit in 32 bits&rdquo;). There is no sign, suffix, character literal, or floating-point literal. A literal immediately followed by letters (<code>12abc</code>) is one malformed-literal error.</td></tr>
+<tr><td><code>STRING</code></td><td><code>"&hellip;"</code></td><td>Escapes: <code>\\ \" \n \r \t \0</code>. Any other escape is an error. A string may not contain a raw line break. No byte-string, raw-string or wide forms.</td></tr>
+<tr><td>punctuation</td><td><code>{ } ( ) [ ] , : ; . = += =&gt; == != &lt; &lt;= &gt; &gt;= &lt;&lt; &gt;&gt; + - * / % &amp; | ^ ~ @ ! &amp;&amp; ||</code></td><td>Longest match: <code>+=</code>, <code>=&gt;</code>, <code>==</code>, <code>!=</code>, <code>&lt;=</code>, <code>&lt;&lt;</code>, <code>&gt;=</code>, <code>&gt;&gt;</code>, <code>&amp;&amp;</code>, <code>||</code>. Any other character is an &ldquo;unexpected character&rdquo; error. The compound-assignment operators <code>-= |= &amp;= ^= *= &lt;&lt;= &gt;&gt;=</code> are not tokens: the parser accepts the operator followed by an <code>=</code> with no space between them (so <code>a - = b</code> is an error and <code>a -= b</code> is a statement). There is no <code>++</code>, <code>-&gt;</code>, <code>?</code>.</td></tr>
+</table>
+
+<h3 id="lex-kw">2.3 Keywords and reserved names</h3>
+<table>
+<tr><th>Class</th><th>Names</th><th>Rule</th></tr>
+<tr><td>Reserved keywords</td><td><code>fn const asm if else static union struct loop while for break continue return let match deref as</code></td><td>Never usable as identifiers or names (locals, parameters, fields, fn and declaration names); using one is the error &ldquo;<code>x</code> is a keyword and cannot be used as a name&rdquo;. There are no lookahead heuristics: <code>loop</code>, <code>while</code>, <code>for</code>, <code>break</code>, <code>continue</code>, <code>return</code>, <code>let</code> and <code>match</code> always start a statement, <code>deref</code> is always a prefix operator, <code>as</code> is always the cast operator. (<code>const</code> also begins <code>const if</code>, <code>const for</code> and <code>const { }</code>, and is the declaration form <code>NAME const = &hellip;</code>.) <code>$reg</code> tokens and <code>name!</code> macro forms are unaffected. (DN-5, DN-4 resolved.)</td></tr>
+<tr><td>Contextual declaration words</td><td><code>align</code>, <code>ptr</code>, <code>opaque</code>, <code>report</code>, <code>_</code>, and the fn attributes <code>"nude"</code>, <code>"thin"</code> (strings)</td><td><code>align</code> is special only directly after <code>static</code> and before <code>(</code>. <code>ptr</code> is special only in a type position. <code>report</code> only at the start of an asm statement.</td></tr>
+<tr><td>Builtin type names</td><td><code>u8 u16 u32 ptr opaque</code> (storage); <code>int str reg ctl mem addr any</code> (compile-time kinds)</td><td>Not keywords; resolved by name in type position. A user declaration cannot usefully reuse them.</td></tr>
+<tr><td>Builtin section macros</td><td><code>TEXT_START! TEXT_END! DATA_START! DATA_END! BSS_START! BSS_END! IMAGE_END!</code></td><td>Provided when the program has no declaration of that name; a user <code>asm</code> declaration of the same name takes precedence.</td></tr>
+<tr><td>Property names</td><td><code>$size $align $bits $offset $len $shift $width $mask $max</code> (after a <code>.</code>)</td><td>Compile-time properties are spelled with a <code>$</code>, so they never collide with fields: a struct or union field may be called <code>size</code>, <code>len</code>, <code>max</code> and so on. A plain <code>.size</code> that names no field is the error &ldquo;compile-time properties start with <code>$</code>: use <code>.$size</code>&rdquo;.</td></tr>
+</table>
+
+<h3 id="lex-bang">2.4 Line structure, the bang suffix, and the dot</h3>
+<ul>
+<li><b>Statements and declarations are line-delimited.</b> A statement ends at a <code>NEWLINE</code>, a <code>;</code>, or a following <code>}</code> or end of file. Anything else after a complete statement is the error &ldquo;expected end of line or <code>;</code>&rdquo;.</li>
+<li>Inside <code>( )</code> and <code>[ ]</code> (call arguments, indexes, parenthesised expressions, memory operands, array types, fn parameter lists, parenthesised <code>match (&hellip;)</code> scrutinee) and inside a <code>{: &hellip; }</code> literal, <code>NEWLINE</code> tokens are skipped. A newline directly after a binary operator also continues the expression (<code>x = a +</code> then <code>b</code> on the next line; likewise <code>||</code>, <code>&amp;&amp;</code>, <code>&lt;&lt;</code>, &hellip;); a newline <em>before</em> the operator ends the statement (DN-2 resolved).</li>
+<li><code>else</code> MUST be on the same line as the <code>}</code> closing the <code>if</code> body; on its own line it is the error &ldquo;<code>else</code> without a matching <code>if</code>&rdquo;.</li>
+<li><b>Bang.</b> An identifier immediately followed by the token <code>!</code> is a <em>macro invocation</em> (<code>name!</code>, <code>name!(args)</code>), the only way to expand an <code>asm</code> function. Whitespace between the name and <code>!</code> is not significant to the lexer. <code>!=</code> is a single token and is never read as a bang. <code>!</code> in prefix position is logical not. A fn called with parentheses and an asm function called with <code>!</code> are different namespaces of use, not of declaration: calling an asm function as <code>f()</code> is the error &ldquo;is an asm function, invoke it as <code>f!</code>&rdquo;.</li>
+<li><b>Dot.</b> <code>.</code> is field access (<code>p.field</code>) and compile-time property access (<code>S.$size</code>, with a <code>$</code>) in expressions and introduces a field initialiser in a literal (<code>.base = 1</code>).</li>
+</ul>
+
+<h2 id="grammar">3. Syntax (EBNF)</h2>
+
+<p>Notation: <code>"x"</code> a terminal; <code>[ x ]</code> optional; <code>{ x }</code> zero or more; <code>( a | b )</code> alternation; <code>&amp;"}"</code> means the next token is <code>}</code> (not consumed); <code>(* &hellip; *)</code> comments. <code>UPPERCASE</code> names are lexical tokens of section 2. <code>sep</code> is a statement separator. The grammar describes what the <b>parser</b> accepts; further restrictions enforced by the compiler are listed under each construct in sections 5&ndash;7.</p>
+
+<h3 id="g-decl">3.1 Declarations</h3>
+<pre class="ebnf"><code><span class="e-def">sep</span>         = <span class="e-tok">NEWLINE</span> | <span class="e-str">";"</span> ;
+<span class="e-def">end</span>         = <span class="e-nt">sep</span> | &amp;<span class="e-str">"}"</span> | <span class="e-tok">EOF</span> ;                         <span class="e-com">(* statement terminator *)</span>
+
+<span class="e-def">file</span>        = { <span class="e-nt">sep</span> } { <span class="e-nt">decl</span> } ;
+<span class="e-def">decl</span>        = <span class="e-tok">IDENT</span> <span class="e-nt">decl_body</span> <span class="e-nt">end</span> ;                      <span class="e-com">(* every declaration is "name kind ..." *)</span>
+<span class="e-def">decl_body</span>   = <span class="e-nt">fn_decl</span> | <span class="e-nt">const_decl</span> | <span class="e-nt">static_decl</span>
+            | <span class="e-nt">struct_decl</span> | <span class="e-nt">union_decl</span> | <span class="e-nt">asm_decl</span> ;
+
+<span class="e-def">fn_decl</span>     = <span class="e-str">"fn"</span> [ <span class="e-nt">params</span> ] [ <span class="e-nt">type</span> ] [ <span class="e-tok">STRING</span> ] <span class="e-nt">block</span> ; <span class="e-com">(* STRING is "nude" or "thin" *)</span>
+<span class="e-def">const_decl</span>  = <span class="e-str">"const"</span> [ <span class="e-nt">type</span> ] <span class="e-str">"="</span> <span class="e-nt">expr</span> ;
+<span class="e-def">static_decl</span> = <span class="e-str">"static"</span> [ <span class="e-str">"align"</span> <span class="e-str">"("</span> <span class="e-nt">expr</span> <span class="e-str">")"</span> ] <span class="e-nt">type</span> [ <span class="e-str">"="</span> <span class="e-nt">expr</span> ] ;
+<span class="e-def">struct_decl</span> = <span class="e-str">"struct"</span> [ <span class="e-str">"("</span> <span class="e-nt">expr</span> <span class="e-str">")"</span> ] <span class="e-nt">struct_body</span> ;     <span class="e-com">(* (bits): explicit total size in bits *)</span>
+<span class="e-def">union_decl</span>  = <span class="e-str">"union"</span> <span class="e-str">"("</span> <span class="e-nt">type</span> <span class="e-str">")"</span> [ <span class="e-nt">union_body</span> ] ;
+<span class="e-def">asm_decl</span>    = <span class="e-str">"asm"</span> [ <span class="e-nt">params</span> ] <span class="e-nt">asm_block</span> ;
+
+<span class="e-def">params</span>      = <span class="e-str">"("</span> [ <span class="e-nt">param</span> { <span class="e-str">","</span> <span class="e-nt">param</span> } [ <span class="e-str">","</span> ] ] <span class="e-str">")"</span> ;
+<span class="e-def">param</span>       = <span class="e-tok">IDENT</span> [ <span class="e-str">":"</span> <span class="e-nt">type</span> ] ;
+
+<span class="e-def">struct_body</span> = <span class="e-str">"{"</span> { <span class="e-nt">sep</span> } { <span class="e-nt">struct_field</span> } <span class="e-str">"}"</span> ;
+<span class="e-def">struct_field</span>= <span class="e-tok">IDENT</span> <span class="e-str">":"</span> <span class="e-nt">type</span> ( <span class="e-str">","</span> [ <span class="e-nt">end</span> ] | <span class="e-nt">end</span> ) ;      <span class="e-com">(* "," or a line break separates fields *)</span>
+<span class="e-def">union_body</span>  = <span class="e-str">"{"</span> { <span class="e-nt">sep</span> } { <span class="e-nt">union_field</span> } <span class="e-str">"}"</span> ;
+<span class="e-def">union_field</span> = <span class="e-tok">IDENT</span> <span class="e-str">":"</span> ( <span class="e-str">"_"</span> | <span class="e-nt">expr</span> ) [ <span class="e-str">","</span> ] <span class="e-nt">end</span> ;      <span class="e-com">(* commas optional, like struct fields (DN-1) *)</span>
+
+<span class="e-def">type</span>        = <span class="e-str">"["</span> <span class="e-nt">expr</span> ( <span class="e-str">"ptr"</span> <span class="e-nt">type</span> | <span class="e-tok">IDENT</span> ) <span class="e-str">"]"</span>         <span class="e-com">(* array: length, then an element type name, "ptr T" or a fn type *)</span>
+            | <span class="e-str">"ptr"</span> <span class="e-nt">type</span>                                  <span class="e-com">(* pointer *)</span>
+            | <span class="e-str">"fn"</span> <span class="e-str">"("</span> [ <span class="e-nt">type</span> { <span class="e-str">","</span> <span class="e-nt">type</span> } ] <span class="e-str">")"</span> [ <span class="e-nt">type</span> ]   <span class="e-com">(* fn pointer, DN-17 *)</span>
+            | <span class="e-tok">IDENT</span> ;                                     <span class="e-com">(* u8 u16 u32 opaque or a declared name *)</span></code></pre>
+<p>Notes. In an array type the element is a bare <code>IDENT</code> or a pointer type <code>ptr T</code> (<code>[4 ptr u32]</code>); nested arrays (<code>[4 [4 u32]]</code>) and arrays of arrays do not parse (DN-3). A fn return type is recognised when the token after the parameter list is an identifier, <code>[</code> or <code>fn</code>. A fn pointer type <code>fn(A, B) R</code> takes its result type whenever an identifier, <code>[</code> or <code>fn</code> follows the <code>)</code>; its parameter and result types are one-word types (no struct or array by value) and an array of them is <code>[n fn(A) R]</code> (7.2.1). A fn takes at most one attribute string. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+
+<h3 id="g-stmt">3.2 Statements</h3>
+<pre class="ebnf"><code><span class="e-def">block</span>       = <span class="e-str">"{"</span> { <span class="e-nt">sep</span> } { <span class="e-nt">stmt</span> } <span class="e-str">"}"</span> ;                  <span class="e-com">(* each stmt ends with end *)</span>
+
+<span class="e-def">stmt</span>        = ( <span class="e-nt">block</span>
+              | <span class="e-str">"if"</span> <span class="e-nt">cond</span> <span class="e-nt">block</span> [ <span class="e-nt">else_part</span> ]
+              | <span class="e-str">"const"</span> <span class="e-str">"if"</span> <span class="e-nt">cond</span> <span class="e-nt">block</span> [ <span class="e-nt">else_part</span> ]
+              | <span class="e-str">"asm"</span> <span class="e-nt">asm_block</span>
+              | <span class="e-str">"loop"</span> <span class="e-nt">block</span>
+              | <span class="e-str">"while"</span> <span class="e-nt">expr</span> <span class="e-nt">block</span>
+              | [ <span class="e-str">"const"</span> ] <span class="e-str">"for"</span> <span class="e-tok">IDENT</span> <span class="e-nt">for_head</span> <span class="e-nt">block</span>
+              | <span class="e-str">"let"</span> <span class="e-tok">IDENT</span> [ <span class="e-str">":"</span> <span class="e-nt">type</span> ] <span class="e-str">"="</span> <span class="e-nt">expr</span>
+              | <span class="e-str">"break"</span>
+              | <span class="e-str">"continue"</span>
+              | <span class="e-str">"return"</span> [ <span class="e-nt">expr</span> ]
+              | <span class="e-str">"match"</span> <span class="e-nt">expr</span> <span class="e-nt">match_body</span>
+              | <span class="e-nt">macro_call</span>
+              | <span class="e-nt">expr</span> [ ( <span class="e-str">"="</span> | <span class="e-str">"+="</span> | <span class="e-str">"-="</span> | <span class="e-str">"|="</span> | <span class="e-str">"&amp;="</span> | <span class="e-str">"^="</span> | <span class="e-str">"*="</span> | <span class="e-str">"&lt;&lt;="</span> | <span class="e-str">"&gt;&gt;="</span> ) <span class="e-nt">expr</span> ] ) <span class="e-nt">end</span> ;
+
+<span class="e-def">else_part</span>   = <span class="e-str">"else"</span> ( <span class="e-str">"if"</span> <span class="e-nt">cond</span> <span class="e-nt">block</span> [ <span class="e-nt">else_part</span> ] | <span class="e-nt">block</span> ) ;   <span class="e-com">(* "else" on the line of the "}" *)</span>
+<span class="e-def">cond</span>        = <span class="e-nt">expr</span> [ <span class="e-str">":"</span> <span class="e-nt">type</span> ] ;                         <span class="e-com">(* "e: T" type test: only valid in const if *)</span>
+<span class="e-def">for_head</span>    = <span class="e-str">":"</span> <span class="e-nt">expr_ge5</span> ( <span class="e-str">"&lt;"</span> | <span class="e-str">"&lt;="</span> ) <span class="e-nt">expr</span>          <span class="e-com">(* start, then bound *)</span>
+            | <span class="e-str">"&lt;"</span> <span class="e-nt">expr</span> ;                                 <span class="e-com">(* "for i &lt; n" == "for i : 0 &lt; n" *)</span>
+                                                          <span class="e-com">(* expr_ge5: an expr with no &lt; &lt;= &gt; &gt;= == != &amp;&amp; || at top level *)</span>
+<span class="e-def">match_body</span>  = <span class="e-str">"{"</span> { <span class="e-nt">sep</span> } { <span class="e-nt">match_arm</span> } <span class="e-str">"}"</span> ;
+<span class="e-def">match_arm</span>   = ( <span class="e-str">"_"</span> | <span class="e-nt">expr</span> [ ( <span class="e-str">".."</span> | <span class="e-str">"..="</span> ) <span class="e-nt">expr</span> ] ) <span class="e-str">"=&gt;"</span> ( <span class="e-nt">block</span> | <span class="e-nt">stmt</span> ) <span class="e-nt">end</span> ;
+<span class="e-def">macro_call</span>  = <span class="e-tok">IDENT</span> <span class="e-str">"!"</span> [ <span class="e-str">"("</span> [ <span class="e-nt">args</span> ] <span class="e-str">")"</span> ] ;
+<span class="e-def">args</span>        = <span class="e-nt">expr</span> { <span class="e-str">","</span> <span class="e-nt">expr</span> } [ <span class="e-str">","</span> ] ;</code></pre>
+
+<h3 id="g-asm">3.3 Asm blocks</h3>
+<p>The body of an <code>asm</code> declaration, of an inline <code>asm { }</code> statement and of an <code>asm { }</code> value is a list of <em>instruction lines</em>. The language only fixes their shape; mnemonics and operand kinds belong to the ash ISA (<code>ash_asm::INSTRUCTIONS</code>).</p>
+<pre class="ebnf"><code><span class="e-def">asm_block</span>   = <span class="e-str">"{"</span> { <span class="e-nt">sep</span> } { <span class="e-nt">asm_stmt</span> } <span class="e-str">"}"</span> ;
+<span class="e-def">asm_stmt</span>    = ( <span class="e-nt">asm_block</span>
+              | <span class="e-str">"const"</span> <span class="e-str">"if"</span> <span class="e-nt">cond</span> <span class="e-nt">asm_block</span> [ <span class="e-nt">asm_else</span> ]  <span class="e-com">(* plain "if" is an error here *)</span>
+              | <span class="e-tok">REG</span> <span class="e-str">"="</span> <span class="e-nt">expr</span>                              <span class="e-com">(* $sp = $fp + 4 : mov32 / movimm32 *)</span>
+              | <span class="e-str">"report"</span> <span class="e-nt">expr</span> { <span class="e-nt">expr</span> }                    <span class="e-com">(* last argument: message string *)</span>
+              | <span class="e-tok">IDENT</span> <span class="e-str">"!"</span> [ <span class="e-str">"("</span> [ <span class="e-nt">args</span> ] <span class="e-str">")"</span> | <span class="e-nt">operands</span> ] <span class="e-com">(* expand another asm function *)</span>
+              | <span class="e-tok">IDENT</span> [ <span class="e-nt">operands</span> ] ) <span class="e-nt">end</span> ;                <span class="e-com">(* an instruction *)</span>
+<span class="e-def">asm_else</span>    = <span class="e-str">"else"</span> ( <span class="e-str">"const"</span> <span class="e-str">"if"</span> <span class="e-nt">cond</span> <span class="e-nt">asm_block</span> [ <span class="e-nt">asm_else</span> ] | <span class="e-nt">asm_block</span> ) ;
+<span class="e-def">operands</span>    = <span class="e-nt">expr</span> { <span class="e-str">","</span> <span class="e-nt">expr</span> } ;</code></pre>
+<p>Note that in an asm block the <code>else if</code> chain is parsed with the same rule as in a fn body: after <code>else</code> comes <code>if</code>, not <code>const if</code>, and the chain is selected at compile time. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+
+<h3 id="g-expr">3.4 Expressions</h3>
+<pre class="ebnf"><code><span class="e-def">expr</span>        = <span class="e-nt">binary</span>(0) ;
+<span class="e-nt">binary</span>(<span class="e-nt">p</span>)   = <span class="e-nt">cast</span> { <span class="e-tok">BINOP</span>(<span class="e-nt">q</span>) <span class="e-nt">binary</span>(<span class="e-nt">q</span>+1) }   <span class="e-com">(* only operators with q &gt;= p; all LEFT-associative *)</span>
+
+<span class="e-def">cast</span>        = <span class="e-nt">unary</span> { <span class="e-str">"as"</span> <span class="e-nt">type</span> } ;                 <span class="e-com">(* int &harr; pointer, 7.7; "as" is contextual; LEFT-associative *)</span>
+<span class="e-def">unary</span>       = <span class="e-str">"-"</span> <span class="e-nt">unary</span> | <span class="e-str">"!"</span> <span class="e-nt">unary</span> | <span class="e-str">"~"</span> <span class="e-nt">unary</span>
+            | <span class="e-str">"deref"</span> <span class="e-nt">unary</span>                    <span class="e-com">(* runtime load / store through a pointer *)</span>
+            | <span class="e-str">"@"</span> <span class="e-tok">IDENT</span>                        <span class="e-com">(* link-time address of a static or fn *)</span>
+            | <span class="e-str">"&amp;"</span> <span class="e-nt">postfix</span>                      <span class="e-com">(* pointer to a static place *)</span>
+            | <span class="e-nt">postfix</span> ;
+<span class="e-def">postfix</span>     = <span class="e-nt">primary</span> { <span class="e-str">"."</span> ( <span class="e-tok">IDENT</span> | <span class="e-tok">PROPERTY</span> ) | <span class="e-str">"["</span> <span class="e-nt">expr</span> <span class="e-str">"]"</span> | <span class="e-str">"("</span> [ <span class="e-nt">args</span> ] <span class="e-str">")"</span> } ;
+
+<span class="e-def">primary</span>     = <span class="e-tok">INT</span> | <span class="e-tok">STRING</span> | <span class="e-tok">IDENT</span>
+            | <span class="e-tok">IDENT</span> <span class="e-str">"!"</span> [ <span class="e-str">"("</span> [ <span class="e-nt">args</span> ] <span class="e-str">")"</span> ]   <span class="e-com">(* macro as a value: IMAGE_END! *)</span>
+            | <span class="e-tok">REG</span>
+            | <span class="e-str">"("</span> <span class="e-nt">expr</span> <span class="e-str">")"</span>
+            | <span class="e-str">"["</span> <span class="e-nt">expr</span> <span class="e-str">"]"</span>                     <span class="e-com">(* asm memory operand [ $reg ] *)</span>
+            | <span class="e-nt">literal</span>
+            | <span class="e-str">"asm"</span> <span class="e-nt">asm_block</span>                  <span class="e-com">(* a value only as a match scrutinee *)</span>
+            | <span class="e-str">"const"</span> <span class="e-str">"{"</span> <span class="e-nt">expr</span> <span class="e-str">"}"</span> ;           <span class="e-com">(* compile-time or link-time expression *)</span>
+
+<span class="e-def">literal</span>     = <span class="e-str">"{"</span> <span class="e-str">":"</span> <span class="e-tok">IDENT</span> { <span class="e-str">","</span> } { <span class="e-str">"."</span> <span class="e-tok">IDENT</span> <span class="e-str">"="</span> <span class="e-nt">expr</span> { <span class="e-str">","</span> } } <span class="e-str">"}"</span> ;   <span class="e-com">(* {: Type .f = v, .g = w } *)</span></code></pre>
+
+<h4 id="g-prec">Operator precedence and associativity</h4>
+<table>
+<tr><th>Level</th><th>Operators</th><th>Assoc.</th><th>Notes</th></tr>
+<tr><td>12 (tightest)</td><td><code>x.f</code> &nbsp; <code>x[i]</code> &nbsp; <code>x(args)</code></td><td>left</td><td>postfix; <code>x(args)</code> is a call when <code>x</code> names a fn or has a fn pointer type (<code>p(a)</code>, <code>T[i](a)</code>, <code>f()(a)</code>, DN-17)</td></tr>
+<tr><td>11</td><td><code>-x</code> &nbsp; <code>!x</code> &nbsp; <code>~x</code> &nbsp; <code>deref x</code> &nbsp; <code>@name</code> &nbsp; <code>&amp;place</code></td><td>right (prefix)</td><td><code>&amp;</code> takes a <em>postfix</em> expression, so <code>&amp;-x</code> is a syntax error; <code>deref p + 1</code> is <code>(deref p) + 1</code>; there is no prefix <code>*</code> (error &ldquo;dereference a pointer with <code>deref ptr</code>&rdquo;)</td></tr>
+<tr><td>10.5</td><td><code>x as T</code></td><td>left</td><td>binds tighter than every binary operator and looser than the prefix operators and postfix forms: <code>a &lt;&lt; 12 as ptr T</code> is <code>a &lt;&lt; (12 as ptr T)</code>, <code>-x as u8</code> is <code>(-x) as u8</code>, <code>p.f as u32</code> is <code>(p.f) as u32</code>, <code>x as u32 as u8</code> is <code>(x as u32) as u8</code></td></tr>
+<tr><td>10</td><td><code>*</code> &nbsp; <code>/</code> &nbsp; <code>%</code></td><td>left</td><td></td></tr>
+<tr><td>9</td><td><code>+</code> &nbsp; <code>-</code></td><td>left</td><td></td></tr>
+<tr><td>8</td><td><code>&lt;&lt;</code> &nbsp; <code>&gt;&gt;</code></td><td>left</td><td></td></tr>
+<tr><td>7</td><td><code>&amp;</code></td><td>left</td><td>bitwise and (binary)</td></tr>
+<tr><td>6</td><td><code>^</code></td><td>left</td><td></td></tr>
+<tr><td>5</td><td><code>|</code></td><td>left</td><td>bitwise operators bind <em>tighter</em> than comparisons (as in Rust, unlike C)</td></tr>
+<tr><td>4</td><td><code>&lt;</code> &nbsp; <code>&lt;=</code> &nbsp; <code>&gt;</code> &nbsp; <code>&gt;=</code></td><td>left</td><td><code>a &lt; b &lt; c</code> parses as <code>(a &lt; b) &lt; c</code>; no chaining semantics</td></tr>
+<tr><td>3</td><td><code>==</code> &nbsp; <code>!=</code></td><td>left</td><td>looser than relational</td></tr>
+<tr><td>2</td><td><code>&amp;&amp;</code></td><td>left</td><td>short-circuit (5.2, 7.5)</td></tr>
+<tr><td>1 (loosest)</td><td><code>||</code></td><td>left</td><td>short-circuit</td></tr>
+</table>
+<p>Assignment (<code>=</code> and the compound forms <code>+= -= |= &amp;= ^= *= &lt;&lt;= &gt;&gt;=</code>) is a <em>statement</em>, not an expression. The conditional <code>cond</code> form <code>e : Type</code> exists only in <code>if</code>/<code>const if</code> headers. The assembler's own expression language (used inside <code>const { }</code> output) has the same relative order for <code>| ^ &amp; &lt;&lt;&gt;&gt; +- */%</code> and no comparisons.</p>
+
+<h3 id="g-ts">3.5 Relation to the tree-sitter grammar</h3>
+<p>The hand-written parser in <code>ash-asm/src/lang/parser.rs</code> is normative. <code>tree-sitter-oak/grammar.js</code> follows it for editor tooling, with these known differences: identifiers are ASCII-only; string escapes accept any <code>\x</code>; block comments are matched by regular expression. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+
+<h2 id="types">4. Types and values</h2>
+
+<h3 id="ty-storage">4.1 Storage types <span class="ph r" title="runtime">RUN</span></h3>
+<table>
+<tr><th>Type</th><th>Size / align</th><th>Meaning</th></tr>
+<tr><td><code>u8</code>, <code>u16</code>, <code>u32</code></td><td>1/1, 2/2, 4/4 bytes</td><td>Unsigned integers. Loads zero-extend into a 32-bit register; stores keep the low bits.</td></tr>
+<tr><td><code>ptr T</code></td><td>4/4</td><td>A 32-bit address of a <code>T</code>. <code>T</code> is <code>opaque</code>, <code>u8</code>, <code>u16</code>, <code>u32</code>, a union, a struct or another <code>ptr</code>. <code>ptr [N T]</code> (a pointer to an array) is accepted and is treated as a <code>ptr T</code>: <code>p[i]</code> indexes it by <code>T</code>, <code>p.f</code> reads the first <code>T</code> (there is no array bound check, and no distinct array pointer type).</td></tr>
+<tr><td><code>opaque</code></td><td>no size</td><td>Pointee only (<code>ptr opaque</code>): an address of unknown layout; arithmetic on it is in bytes; it cannot be indexed or dereferenced for its size.</td></tr>
+<tr><td><code>Name union(S)</code></td><td>that of <code>S</code></td><td>A <em>newtype</em> over <code>u8</code>, <code>u16</code>, <code>u32</code> or another union, optionally with named bit-fields (4.3). In memory it is an unsigned integer.</td></tr>
+<tr><td><code>Name struct { &hellip; }</code></td><td>computed (4.4)</td><td>An aggregate in memory. Not a first-class value: it cannot be loaded into a register, assigned whole, passed or returned.</td></tr>
+<tr><td><code>[n T]</code>, <code>[n ptr T]</code></td><td><code>n</code> times <code>T</code> (4 bytes per element for <code>ptr</code>)</td><td>An array. Exists only as a <code>static</code> or as a struct field; <code>n</code> is a compile-time positive int. <code>T</code> is a storage type, union or struct name; or the element is a pointer. Arrays of arrays are not expressible.</td></tr>
+</table>
+<p>The machine word is 32 bits. Every register value, every local, every parameter and every return value is exactly one 32-bit word, regardless of any declared type. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span> <code>usz</code> in the sample programs is a user declaration <code>usz union(u32)</code>, not a builtin.</p>
+
+<h3 id="ty-ct">4.2 Compile-time kinds <span class="ph c" title="compile-time">COMPILE</span></h3>
+<p>The values the compiler manipulates while evaluating constants and expanding <code>asm</code> functions have these kinds. They are also the type names usable for <code>asm</code> parameters, <code>const</code> declarations and type tests (<code>v: int</code>); a union name additionally acts as a kind accepting any <code>int</code>.</p>
+<table>
+<tr><th>Kind</th><th>Examples</th><th>Notes</th></tr>
+<tr><td><code>int</code></td><td><code>42</code>, <code>1 &lt;&lt; 12</code>, <code>PageEntry.present.$mask</code></td><td>An unsigned 32-bit word, like a run-time value; arithmetic wraps modulo 2<sup>32</sup> (<code>0 - 1</code> is <code>0xFFFFFFFF</code>; <code>-1</code> is sugar for it). DN-6.</td></tr>
+<tr><td><code>str</code></td><td><code>"hi"</code>, <code>"a" + "b"</code></td><td>Concatenation with <code>+</code>; <code>s.$len</code> is the byte length. Strings exist only at compile time.</td></tr>
+<tr><td><code>reg</code> / <code>ctl</code></td><td><code>$d0</code>, <code>$cdir</code></td><td>Data and control registers.</td></tr>
+<tr><td><code>mem</code></td><td><code>[$d1]</code></td><td>A memory operand around a register.</td></tr>
+<tr><td><code>addr</code></td><td><code>@buf</code>, <code>@buf + 8</code>, <code>IMAGE_END!</code></td><td>A label plus a constant byte offset; a <span class="ph l" title="link-time">LINK</span> value (section 6).</td></tr>
+<tr><td>link-time value</td><td><code>const { @T &gt;&gt; 12 }</code></td><td>An assembler expression with no compile-time value (section 6).</td></tr>
+<tr><td>union / struct names, members</td><td><code>PageEntry</code>, <code>PageEntry.present</code>, <code>Pcb.sp.$offset</code></td><td>Reflection values usable only to read layout properties.</td></tr>
+<tr><td><code>any</code></td><td></td><td>A parameter type accepting every kind.</td></tr>
+</table>
+
+<h3 id="ty-union">4.3 Unions (bit-field newtypes) <span class="ph c" title="compile-time">COMPILE</span></h3>
+<p><code>Name union(Sub) { f1: w1 &hellip; }</code> declares an integer type of the width of <code>Sub</code> (8, 16 or 32 bits; a union of a union takes the inner width). Fields are listed <b>most significant first</b>: the first field occupies the top <code>w1</code> bits. A width is a compile-time <code>int</code> in <code>1..bits</code>; the single optional field of width <code>_</code> takes all bits not used by the others. Rules:</p>
+<ul>
+<li>Without a block (<code>usz union(u32)</code>) the union is a pure newtype with no fields.</li>
+<li>If any field is declared, the fields MUST exactly cover the width: either the widths sum to <code>bits</code>, or one <code>_</code> field takes the rest, and a <code>_</code> with no bits left is an error. At most one <code>_</code>.</li>
+<li>Field names MUST be unique and MUST NOT be <code>size</code> or <code>bits</code>.</li>
+<li>Unions do not overlap storage the way a C <code>union</code> does: this is a view of one integer as ranges of bits.</li>
+</ul>
+<p>Properties (compile-time ints): <code>U.$size</code> (bytes), <code>U.$bits</code>, and for a field <code>f</code>: <code>U.f.$shift</code>, <code>.$width</code>, <code>.$max</code> (<code>2^width-1</code>), <code>.$mask</code> (<code>max &lt;&lt; shift</code>). Any other property is an error with a suggestion.</p>
+<pre class="oak"><code>PageEntry <span class="t-kw">union</span>(<span class="t-ty">u32</span>) {
+  base: <span class="t-num">20</span>            <span class="t-com">// bits 31..12     PageEntry.base.$shift = 12</span>
+  padding: _          <span class="t-com">// bits 11..3      (the rest: 9 bits)</span>
+  user: <span class="t-num">1</span>             <span class="t-com">// bit 2</span>
+  writable: <span class="t-num">1</span>         <span class="t-com">// bit 1</span>
+  present: <span class="t-num">1</span>          <span class="t-com">// bit 0</span>
+}
+K <span class="t-kw">const</span> = PageEntry.present.$mask | PageEntry.writable.$mask   <span class="t-com">// 3</span></code></pre>
+
+<h3 id="ty-struct">4.4 Structs <span class="ph c" title="compile-time">COMPILE</span></h3>
+<p><code>Name struct { f: T, &hellip; }</code> lays fields out in declaration order, each at the next multiple of its alignment (alignment of a scalar is its size; of an array, that of its element; of a struct, its largest field alignment). The struct size is the end of the last field rounded up to the struct's alignment. There are no hidden fields and no reordering.</p>
+<p><code>struct(bits)</code> fixes the total size: <code>bits</code> MUST be a multiple of 8, the byte count MUST be a multiple of the struct's alignment, and MUST be at least the end of the last field; the extra bytes are trailing padding. A struct MUST have at least one field, MUST NOT contain itself (directly), and its field names MUST be unique and not <code>size</code>, <code>align</code> or <code>offset</code>.</p>
+<p>Properties (compile-time ints): <code>S.$size</code>, <code>S.$align</code>, <code>S.f.$offset</code>, <code>S.f.$size</code> (the whole array if <code>f</code> is one), <code>S.f.$len</code> (array fields only) and nested <code>S.f.g.$offset</code> (offsets compose through nested struct fields).</p>
+<pre class="oak"><code>Context <span class="t-kw">struct</span> { flags: <span class="t-ty">u32</span>, d0: <span class="t-ty">u32</span>, sp: <span class="t-ty">u32</span> }                    <span class="t-com">// size 12, align 4</span>
+Pcb <span class="t-kw">struct</span>(<span class="t-num">512</span>) { pid: <span class="t-ty">u32</span>, status: <span class="t-ty">u8</span>, context: Context, kstack: <span class="t-kw">ptr</span> <span class="t-ty">opaque</span> }
+<span class="t-com">// Pcb.status.$offset == 4; Pcb.context.$offset == 8; Pcb.$size == 512</span></code></pre>
+
+<h2 id="compile">5. Compile-time features <span class="ph c" title="compile-time">COMPILE</span></h2>
+
+<h3 id="ct-decls">5.1 Declarations and name resolution</h3>
+<ul>
+<li>All declarations (of every kind, in the program and in <code>core.oak</code>) share <b>one global namespace</b>. Declaring a name twice is an error. Declarations may be used before they appear; order matters only for emission (5.10).</li>
+<li>Resolution of an identifier in an expression, in order: (1) the innermost compile-time local: an <code>asm</code> function parameter or a <code>const for</code> variable; (2) in a fn body, a <code>let</code>, fn parameter or runtime-<code>for</code> variable currently in scope (these are run-time values and are illegal where a compile-time value is required, e.g. &ldquo;<code>unknown name x</code>&rdquo; inside an inline <code>asm { }</code>); (3) a union or struct declaration (a reflection value); (4) a <code>const</code>. A <code>static</code>, <code>fn</code> or <code>asm</code> name is not a compile-time value: using it by name is the error &ldquo;<code>X</code> is a static (use <code>@name</code> for its address)&rdquo; (or its analogue).</li>
+<li>A <code>let</code> or runtime-<code>for</code> variable shadows any declaration and any earlier local of the same name for the rest of its block; the initialiser is evaluated before the name exists (<code>let x = x</code> sees the outer <code>x</code>). A <code>const for</code> variable MUST NOT shadow a declaration.</li>
+</ul>
+
+<h3 id="ct-const">5.2 <code>const</code> declarations and constant folding</h3>
+<p><code>NAME const [type] = expr</code> binds a name to a compile-time value; it occupies no memory. It is evaluated lazily and cached; a cycle (<code>A const = B</code>, <code>B const = A</code>) is the error &ldquo;depends on itself&rdquo;. Every const is evaluated even if unused, so errors are reported regardless of use. If a type is given the value MUST have that kind (<code>const int</code>, <code>const str</code>, <code>const addr</code>, <code>const PageEntry</code> accepts an int, &hellip;), else &ldquo;const <code>N</code> is declared T, found U&rdquo;.</p>
+<p>Operators on compile-time values:</p>
+<table>
+<tr><th>Operands</th><th>Result</th></tr>
+<tr><td><code>int</code> op <code>int</code> for <code>+ - * / % &lt;&lt; &gt;&gt; &amp; | ^</code></td><td>unsigned 32-bit arithmetic: <code>+ - * &lt;&lt;</code> wrap modulo 2<sup>32</sup>; <code>/ % &gt;&gt;</code> are unsigned. Division or remainder by zero: &ldquo;division by zero&rdquo;. Shift amount outside <code>0..31</code>: &ldquo;shift amount out of range&rdquo;.</td></tr>
+<tr><td><code>== != &lt; &lt;= &gt; &gt;=</code> on ints</td><td><code>0</code> or <code>1</code> (unsigned, as at run time; DN-6)</td></tr>
+<tr><td><code>&amp;&amp; ||</code></td><td><code>0</code>/<code>1</code>; left operand is tested first and the right is <em>not evaluated</em> if the result is decided (so a right-hand error is suppressed). Operands MUST be ints.</td></tr>
+<tr><td><code>-x ~x !x</code></td><td>negation (wrapping, <code>-1</code> is <code>0xFFFFFFFF</code>), bitwise complement (32 bits, <code>~0</code> is <code>0xFFFFFFFF</code>), <code>x == 0</code></td></tr>
+<tr><td><code>str + str</code>, <code>s.$len</code></td><td>concatenation, byte length</td></tr>
+<tr><td><code>==</code>, <code>!=</code> on two values of the same kind (strings, registers)</td><td><code>0</code>/<code>1</code></td></tr>
+<tr><td><code>addr +/- int</code>, <code>int + addr</code></td><td>an <code>addr</code> with the offset adjusted (still link-time)</td></tr>
+<tr><td>any other use of an <code>addr</code></td><td>error: &ldquo;an address is a link-time value, not a compile-time constant; it can only be computed at runtime, in a fn body&rdquo; (or computed in a <code>const { }</code>, 6.2)</td></tr>
+</table>
+<p>A literal wider than the target is rejected where it is used: stored in a static, immediate operand or index (<code>-2^31 .. 2^32-1</code> is accepted for a 32-bit word; negative values are accepted there and read back as their two's-complement word). Integer literals themselves are limited to 64 bits.</p>
+
+<h3 id="ct-if">5.3 <code>const if</code> and type tests</h3>
+<p><code>const if c { A } else if d { B } else { C }</code> evaluates <code>c</code>, <code>d</code> at compile time (each MUST be an <code>int</code>, non-zero is true) and emits <em>only</em> the chosen branch; the others are neither emitted nor, in the case of an unselected branch, name-checked. It is allowed in fn bodies and in <code>asm</code> bodies. The condition may be a type test <code>v: Kind</code> (<code>v</code> any compile-time value; <code>Kind</code> one of the kinds in 4.2 or a union name), which yields 1/0. A type test is not allowed in a plain <code>if</code> (&ldquo;a type test is decided at compile time, use <code>const if</code>&rdquo;). A plain <code>if</code> inside an <code>asm</code> block is an error.</p>
+<pre class="oak"><code>print <span class="t-kw">asm</span>(v: <span class="t-ty">any</span>) {
+  <span class="t-kw">const</span> <span class="t-kw">if</span> v: <span class="t-ty">int</span> { mov <span class="t-reg">$d0</span>, v } <span class="t-kw">else</span> <span class="t-kw">if</span> v: <span class="t-ty">str</span> { mov <span class="t-reg">$d0</span>, v.$len } <span class="t-kw">else</span> { <span class="t-kw">report</span> v <span class="t-str">"expected str or int"</span> }
+}</code></pre>
+
+<h3 id="ct-for">5.4 <code>const for</code> unrolling</h3>
+<p><code>const for i &lt; N { body }</code> / <code>const for i : a &lt; b { body }</code> / <code>&hellip; &lt;= b</code> compiles <code>body</code> once for each value of <code>i</code> from <code>a</code> (default 0) while <code>i &lt; b</code> (<code>&lt;=</code>: while <code>i &lt;= b</code>). Inside the body <code>i</code> is a compile-time <code>int</code> constant (usable as an array index, a struct-literal value, a macro argument, a <code>const if</code> condition). Limits and rules:</p>
+<ul>
+<li>Both bounds MUST fold to ints at compile time. Locals, statics, <code>@x</code>, link-time values are errors (&ldquo;the bound of a <code>const for</code> must be a compile-time int&rdquo;). (A <code>const { }</code> that folds to an int is accepted.)</li>
+<li>At most <b>4096</b> iterations (<code>MAX_UNROLL</code>); more is the error &ldquo;unrolled loop too large&rdquo;. The cap is per loop; nested loops multiply, with no global cap (a known hazard). A loop with <code>hi &lt;= lo</code> emits nothing.</li>
+<li>The variable MUST NOT shadow a declaration, but may shadow an enclosing <code>const for</code> variable; it is restored after the loop. It exists only at compile time and cannot be assigned.</li>
+<li>Works in any fn kind (plain, <code>nude</code>, <code>thin</code>) since it needs no frame. A <code>let</code> in the body allocates a new slot <em>per iteration</em>.</li>
+<li><code>break</code> inside the body refers to an enclosing runtime <code>loop</code>, <code>while</code> or <code>for</code>, not the unrolled loop. <code>continue</code> jumps to the end of that copy of the body (the next value of <code>i</code>).</li>
+</ul>
+
+<h3 id="ct-layout">5.5 Layout properties and sizes</h3>
+<p>Sections 4.3 and 4.4 are compile-time: <code>Union.$size/$bits</code>, <code>Union.field.$shift/$width/$max/$mask</code> and <code>Struct.$size/$align</code>, <code>Struct.field.$offset/$size/$len</code> fold to ints and may be used wherever an int constant is required (array lengths, <code>align(&hellip;)</code>, immediates, <code>match</code> patterns). All compile-time and link-time properties are spelled with a <code>$</code> after the dot, and apply only to <em>types</em> and <em>statics</em> (and to members and fields of them): <code>X.$size</code> of a static is its total bytes (<code>n * sizeof(T)</code> for an array), <code>X.$len</code> of an array static is its element count, <code>u8.$size</code>, <code>u16.$size</code>, <code>u32.$size</code> and <code>ptr.$size</code> are 1, 2, 4 and 4, and <code>"abc".$len</code> or <code>s.$len</code> of a string constant is its byte length. A <code>$</code> property on a runtime value (a <code>let</code> local, a parameter, a pointer local and its fields) is an error (&ldquo;<code>.$size</code> is a compile-time property of types and statics, <code>x</code> is a runtime value&rdquo;). <code>sizeof</code>/<code>alignof</code> operators do not exist. Writing a property without its <code>$</code> (<code>S.size</code>) is an error with the hint &ldquo;compile-time properties start with <code>$</code>: use <code>.$size</code>&rdquo;; if the struct or union has a field of that name, <code>S.size</code> is that field and <code>S.$size</code> the property. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+<p>Static storage size is <code>n * sizeof(T)</code>. A static whose total size is a multiple of 4096 is automatically 4096-aligned (so page tables need no <code>align</code>); otherwise it is aligned to its element's alignment; <code>align(N)</code> (a compile-time power of two, <code>1..=4096</code>) can only raise that. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span> (DN-14, resolved: the implicit page alignment is the rule)</p>
+
+<h3 id="ct-asm">5.6 <code>asm</code> functions and macros</h3>
+<p><code>name asm [(p: Kind, q)] { &hellip; }</code> declares a text-substitution function. It is not compiled by itself: each <code>name!(args)</code> (or <code>name!</code>) expands in place, at the call site, inside a fn body, an <code>asm</code> block or another asm function.</p>
+<ul>
+<li>Arguments are evaluated at the call site to compile-time values and bound to the parameters; the arity MUST match. A typed parameter MUST receive that kind (<code>int</code>, <code>str</code>, <code>reg</code>, <code>ctl</code>, <code>mem</code>, <code>addr</code>, <code>any</code>, or a union name for an int); an untyped parameter accepts anything. A bare name argument is a compile-time lookup, so a run-time local cannot be passed.</li>
+<li>Inside the body: instruction lines (an ISA mnemonic with operands, <code>mov $d0, v</code>), register assignment (<code>$d1 = 5</code>, <code>$sp = $fp</code> is an error: &ldquo;use <code>mov</code>&rdquo;), nested expansions (<code>other!</code>, or <code>other! a, b</code> with bare operands), <code>const if</code>, nested <code>{ }</code>, and <code>report</code>.</li>
+<li>Instruction-name shorthands (selected at compile time from the operand kind): <code>mov</code> &rarr; <code>mov32</code>/<code>movimm32</code>; <code>add</code>/<code>sub</code> &rarr; <code>addimm6</code>/<code>subimm6</code> (int 0..63), <code>addimm32</code>/<code>subimm32</code> (other int or address), <code>add32</code>/<code>sub32</code> (register); <code>eq ne lt le</code> &rarr; the 32-bit register or immediate form; <code>load</code>/<code>store</code> &rarr; <code>load32</code>/<code>store32</code>. Operand kinds are checked against the instruction (&ldquo;operand 2 of <code>x</code> must be a register, found int&rdquo;).</li>
+<li><code>report v ... "message"</code> never returns: it raises a compile error carrying the message (last argument, a string) and the values as notes, with the expansion site highlighted.</li>
+<li>Expansion depth is limited to 64 (&ldquo;asm expansion is too deep, is it recursive?&rdquo;). Besides depth, one fn may unroll at most 65536 <code>const for</code> iterations in total (DN-15). <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></li>
+<li>The section macros <code>TEXT_START!</code>&hellip;<code>IMAGE_END!</code> are predeclared asm functions that load the address into <code>$d0</code> when used as statements, and are <span class="ph l" title="link-time">LINK</span> values when used in expressions (6.3).</li>
+</ul>
+<pre class="oak"><code>halt <span class="t-kw">asm</span> { mov <span class="t-reg">$d0</span>, <span class="t-num">1</span>
+           ctlw <span class="t-reg">$cflags</span> }
+enter <span class="t-kw">asm</span> { mov <span class="t-reg">$s</span>, <span class="t-adr">@CURRENT_CTX</span>
+            load <span class="t-reg">$s</span>, <span class="t-reg">$s</span>
+            add <span class="t-reg">$s</span>, Context.$size - <span class="t-num">4</span> }     <span class="t-com">// Context.$size folds at compile time</span></code></pre>
+
+<h3 id="ct-checks">5.7 Compile-time checks on declarations</h3>
+<p>The following are checked for every declaration whether or not it is referenced, so errors are always reported: every union and struct layout; every fn's signature (parameter types known, no duplicate parameters; array types are rejected as parameter or return types since &ldquo;an array is not a storage type&rdquo;); every const; every static (type, <code>align</code>, initialiser). Fn bodies of errored declarations are skipped.</p>
+<table>
+<tr><th>Category</th><th>Examples of diagnostics</th></tr>
+<tr><td>Names</td><td>already declared; unknown name; unknown function; is a static/fn/union/struct, not a value; loop variable shadows a declaration</td></tr>
+<tr><td>Constants</td><td>depends on itself; declared T, found U; arithmetic overflow; division by zero; shift amount out of range; link-time value is not a compile-time constant; value does not fit in 32 bits</td></tr>
+<tr><td>Types and layout</td><td><code>X</code> is not a storage type; cannot be pointed to; struct has no fields / contains itself / field declared twice / size not multiple of alignment; union fields do not cover the width / only one <code>_</code> / width out of range / reserved field name; array length must be a positive int</td></tr>
+<tr><td>Statics</td><td>array statics cannot have an initializer; struct statics cannot have an initializer; alignment must be a power of two up to 4096; N does not fit in T; a static's value must be an int</td></tr>
+<tr><td>Statements</td><td><code>break</code> and <code>continue</code> only valid inside a <code>loop</code>, <code>while</code> or <code>for</code> (<code>continue</code> also in a <code>const for</code>); <code>let</code>/runtime <code>for</code> only in a plain fn; a nude or thin fn takes no parameters, returns nothing, and cannot hold a struct temporary (a struct-returning call, a struct argument); <code>_entry</code> cannot be thin; <code>return</code> not allowed in a nude fn; return value vs return type mismatch; arity of a call; &ldquo;indexing/call only supported &hellip;&rdquo;; match: needs a <code>_</code> arm, <code>_</code> must be last, duplicate pattern, pattern must be a compile-time int fitting 32 bits</td></tr>
+<tr><td>Places</td><td>can only assign to a static, or an element or field of one; index N out of range; <code>`x`</code> is not an array; is an array, index it first; is a struct, assign to one of its fields; a compound assignment does not work on a bit-field</td></tr>
+<tr><td>Asm</td><td>unknown instruction; wrong operand count or kind; register-to-register assignment; <code>report</code></td></tr>
+</table>
+<p>Diagnostics are collected, not thrown: the compiler continues to find further errors, and the assembly text is returned only if there were none. Numeric and string fitting is checked at compile time <em>only for constants</em>: a run-time value stored to a <code>u8</code> is truncated silently (7.6).</p>
+
+<h3 id="ct-typeck">5.8 Type-checking summary</h3>
+<p>Oak is only lightly checked. What <em>is</em> checked: fn arity; asm-function argument kinds; <code>const</code> kinds; field and property names; place validity; constant fits; <code>&amp;place</code> against a typed pointer target; pointer arithmetic shape. What is <em>not</em> an error: assigning a number to a <code>ptr</code> (<code>P = 0x1000</code> and <code>P = X</code> with <code>X static u32</code> are accepted with a warning; <code>null</code> and <code>0</code> are silent), reading a <code>u8</code> where a <code>u32</code> is wanted, passing a value to a typed parameter, or returning a value of the wrong type. Pointee types are tracked on a best-effort basis (7.7); where unknown, accesses default to a 32-bit word. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span> (DN-9)</p>
+
+<h3 id="ct-lit">5.9 Union literals</h3>
+<p><code>{: U .f = v, .g = w }</code> packs the named fields into one integer; unnamed fields are zero. Each <code>v</code> MUST be a compile-time int that fits the field (&ldquo;does not fit in <code>U.f</code>, which is N bit(s) wide&rdquo;); a field set twice or not in the union is an error. One special case: the <em>topmost</em> field (which must start above bit 0) may take an <code>addr</code>, giving a link-time value <code>label + other fields</code>; any other field with an address, or two addresses, is an error. A field value that is a <code>const { }</code> link-time expression is shifted and masked by the assembler. A literal with <em>run-time</em> field values is compiled to run-time code instead (7.8). A <em>struct</em> literal is never a compile-time value (7.8).</p>
+
+<h3 id="ct-order">5.10 Output order</h3>
+<p>The generated assembly lists <code>_entry</code> first, then the other fns in declaration order (<code>asm</code> declarations produce no code), then <code>.data</code> (initialised statics) and <code>.bss</code> (uninitialised statics) in declaration order. Fns of imported <code>core.oak</code> come first in the declaration order. Fn and static names become assembler labels unchanged (so they must not collide with mnemonics or layout symbols); generated labels begin with <code>.</code>. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+
+<h2 id="link">6. Link-time features <span class="ph l" title="link-time">LINK</span></h2>
+
+<p>A <em>link-time value</em> is an integer that is not known to <code>oakc</code> because it depends on where the assembler places things. It is represented either as a label plus a constant offset (<code>addr</code>) or as an assembler expression string. The assembler resolves it after all sections are laid out, with exact <code>i128</code> arithmetic, and then range-checks the final value against the operand (32-bit immediate, <code>.word</code>, etc.).</p>
+
+<h3 id="lk-sections">6.1 Sections, addresses and layout symbols</h3>
+<ul>
+<li>The assembler produces a binary with up to three sections: <code>.text</code> (code, <code>r-x</code>), <code>.data</code> (initialised statics, <code>rw-</code>), <code>.bss</code> (zeroed statics, <code>rw-</code>, nothing stored in the file). Each section starts on a 4096-byte page boundary; the image is loaded at <code>0x1000</code> by the reference emulator (see <code>docs/binary.md</code>). An empty <code>.data</code> or <code>.bss</code> is dropped from the file but its layout symbols still exist.</li>
+<li>Every fn and every static is a label whose value is its absolute address. <code>@name</code> is that address; it is the only way to take the address of a fn or static in a constant context. <code>@x</code> of anything but a static or fn is an error (&ldquo;it has no address&rdquo;).</li>
+<li>Layout symbols defined by the assembler (a user label with one of these names is an error), exposed to Oak by the section macros:</li>
+</ul>
+<table>
+<tr><th>Oak macro</th><th>Assembler symbol</th><th>Value</th></tr>
+<tr><td><code>TEXT_START!</code> / <code>TEXT_END!</code></td><td><code>__text_start</code> / <code>__text_end</code></td><td>start of <code>.text</code>; end of its bytes</td></tr>
+<tr><td><code>DATA_START!</code> / <code>DATA_END!</code></td><td><code>__data_start</code> / <code>__data_end</code></td><td>start of <code>.data</code>; end of its bytes</td></tr>
+<tr><td><code>BSS_START!</code> / <code>BSS_END!</code></td><td><code>__bss_start</code> / <code>__bss_end</code></td><td>start of <code>.bss</code>; end of its memory</td></tr>
+<tr><td><code>IMAGE_END!</code></td><td><code>__image_end</code></td><td>end of the whole image, rounded up to a page</td></tr>
+</table>
+<p>These cannot size anything (array length, <code>align</code>) because they depend on the final layout. Statics are placed in <code>.data</code> if they have an initialiser, else in <code>.bss</code>, each aligned as in 5.5; <code>_entry</code> is first in <code>.text</code>.</p>
+
+<h3 id="lk-const">6.2 <code>const { }</code> blocks</h3>
+<p><code>const { expr }</code> is the explicit way to write a value that may be link-time. It holds exactly one expression (an empty block or a second expression is a syntax error) whose operands are limited to: integer literals; consts and union/struct properties; <code>@name</code>; section macros; nested <code>const { }</code>; and the operators <code>- ~</code> (unary) and <code>+ - * / % &lt;&lt; &gt;&gt; &amp; | ^</code>. Comparisons, <code>&amp;&amp; || !</code>, calls, locals, statics' values, strings and registers are errors (&ldquo;<code>const { }</code> can only contain compile-time or link-time values&rdquo;).</p>
+<ul>
+<li>If every operand is a compile-time int it folds to an <code>int</code> (e.g. an array length: <code>[const { 1 &lt;&lt; 12 } u8]</code>).</li>
+<li><code>addr +/- int</code> stays an <code>addr</code>.</li>
+<li>Anything else becomes the assembler expression text, fully parenthesised: <code>const { @TABLE &gt;&gt; 12 }</code> emits <code>(TABLE &gt;&gt; 12)</code>. Division by zero and shift amounts outside <code>0..31</code> are reported by the assembler, not by <code>oakc</code>; the final value MUST fit the 32-bit operand.</li>
+</ul>
+<p>Where a link-time value is accepted: an <code>asm</code> operand (immediate or address), the right-hand side of <code>let</code>, assignment or return (code is emitted as <code>movimm32 $d0, expr</code>), a union-literal field, and the initialiser of a <b>4-byte static</b>, which becomes <code>.word expr</code> in <code>.data</code> (only when written with <code>const { }</code>; <code>x static u32 = @y</code> is an error). Where it is rejected: array lengths, <code>align</code>, <code>const for</code> bounds, <code>const if</code> / <code>match</code> patterns, constant indices, union field widths, struct sizes, and any <code>const</code>-declaration operator other than <code>addr +/- int</code>. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+
+<h3 id="lk-promote">6.3 Link-time values in function bodies</h3>
+<p>Outside a <code>const { }</code>, an operator applied to an <code>addr</code> that the compiler cannot fold (anything but <code>addr +/- int</code> or <code>int + addr</code>) is, <em>inside a fn body</em>, automatically compiled as a <b>run-time computation</b> on the address loaded into a register: <code>IMAGE_END! &gt;&gt; 12</code>, <code>TEXT_END! - TEXT_START!</code> and <code>@a &lt; @b</code> are legal there (the same text in a <code>const</code> declaration is an error). So the same expression is link-time inside <code>const { }</code> (folded by the assembler, one immediate) and run-time outside it (several instructions). A <code>const { }</code> value used as an operand of a further operator outside the block is likewise promoted to run time. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span> (DN-12)</p>
+<pre class="oak"><code>KERNEL_TABLES = <span class="t-mac">IMAGE_END!</span>                         <span class="t-com">// movimm32 $d0, __image_end ; store</span>
+<span class="t-kw">let</span> frames = <span class="t-mac">IMAGE_END!</span> &gt;&gt; <span class="t-num">12</span>                      <span class="t-com">// run-time shift of a link-time address</span>
+<span class="t-kw">let</span> f = <span class="t-kw">const</span> { <span class="t-adr">@PAGE_TABLE</span> &gt;&gt; <span class="t-num">12</span> }                <span class="t-com">// ONE immediate: (PAGE_TABLE &gt;&gt; 12)</span>
+PAGE_DIR[<span class="t-num">0</span>] = {:PageEntry .base = <span class="t-kw">const</span> { <span class="t-adr">@PAGE_TABLE</span> &gt;&gt; <span class="t-num">12</span> }, .present = <span class="t-num">1</span>}</code></pre>
+
+<h3 id="lk-asm">6.4 What the assembler resolves</h3>
+<ul>
+<li>Labels as immediates: <code>movimm32 $d0, label</code>, <code>label + n</code>, <code>label - n</code>, parenthesised expressions over integers and labels.</li>
+<li>Directives emitted for statics: <code>.align n</code>, <code>.zero n</code>, <code>.byte/.half/.word v</code>.</li>
+<li>Range and shape errors that only exist at link time: an expression result not fitting 32 bits or the operand; division or modulo by zero; shift by &gt;= 32 or negative; a label defined twice; a use of an undefined label.</li>
+<li>Entry point: the label <code>_entry</code> (binary header entry field); it MUST be inside an executable section.</li>
+</ul>
+
+<h2 id="runtime">7. Run-time features <span class="ph r" title="runtime">RUN</span></h2>
+
+<h3 id="rt-statics">7.1 Statics and their storage</h3>
+<p><code>NAME static [align(N)] T [= v]</code> allocates <code>sizeof(T)</code> bytes of global storage that lives for the whole run and has a fixed address, <code>@NAME</code>. A static without initialiser is in <code>.bss</code> and is zero at start (the loader zero-fills). With an initialiser it is in <code>.data</code>. Initialisers are only allowed on scalar statics (<code>u8 u16 u32</code>, a union, a pointer), MUST be a compile-time int fitting the type (or a <code>const { }</code> link-time value for a 4-byte static), and structs and arrays cannot be initialised (zero only). There is no dynamic initialisation: no code runs before <code>_entry</code>. Naming a scalar static in an expression <b>reads it from memory each time</b> (every access is a real load; nothing is cached across statements, so statics behave like <code>volatile</code>).</p>
+<table>
+<tr><th>Static type</th><th>Alignment</th><th>Notes</th></tr>
+<tr><td>scalar of N bytes</td><td><code>max(N, align(..))</code></td><td></td></tr>
+<tr><td>struct</td><td><code>max(struct align, align(..))</code></td><td><code>.zero size</code> in <code>.bss</code></td></tr>
+<tr><td><code>[n T]</code></td><td>4096 if the total size is a multiple of 4096, else <code>align(T)</code>; raised by <code>align(..)</code></td><td>zero only</td></tr>
+</table>
+
+<h3 id="rt-fn">7.2 Functions, frames and the calling convention</h3>
+<p>The ISA's <code>call</code> pushes the return address and <code>ret</code> pops it; the compiler does <em>not</em> use <code>$fp</code> (see the note in <code>docs/calling-convention.md</code>, which describes an older scheme). A fn declaration takes one of three <b>modes</b>:</p>
+<table>
+<tr><th>Mode</th><th>Declared as</th><th>Frame / locals</th><th>Params, return</th><th>Prologue / epilogue</th><th>May be called from Oak?</th></tr>
+<tr><td><b>plain</b></td><td><code>f fn(a: T, ...) [R] { }</code></td><td>yes: one 4-byte stack slot per parameter, <code>let</code> and runtime <code>for</code> variable; frame size is the total over the fn</td><td>params: words, or a struct by value (7.11); returns: one word in <code>$d0</code> (needs <code>[R]</code>), or a struct by value (7.11)</td><td>sub <code>$sp</code>, copy params to slots, body, <code>.retN:</code> label, add <code>$sp</code>, <code>ret</code></td><td>Yes: <code>f(args)</code> as a statement or, if it has <code>R</code>, as an expression</td></tr>
+<tr><td><b>thin</b></td><td><code>f fn "thin" { }</code></td><td>none: no <code>let</code>, no runtime <code>for</code>, no struct temporaries (see below)</td><td>none: declaring a parameter or a result is an error</td><td>none; ends with <code>ret</code>; bare <code>return</code> is <code>ret</code></td><td>Yes, <code>f()</code> or <code>f!</code> emits <code>call f</code>; may clobber every register except <code>$sp</code></td></tr>
+<tr><td><b>nude</b></td><td><code>f fn "nude" { }</code></td><td>none, as for thin</td><td>none: declaring a parameter or a result is an error</td><td><b>nothing added</b>: no frame, no <code>ret</code>; <code>return</code> is an error</td><td>No (DN-17). It has no calling convention: it may never <code>ret</code> (a trap handler ends in <code>iret</code>, <code>_entry</code> halts), so a call could not be sound. It is reached by jumping to it: its address (<code>@f</code>, or the bare name) goes in an untyped static such as a vector table, but it cannot be a <code>fn(..)</code> value.</td></tr>
+</table>
+<p><b>No frame in <code>nude</code> and <code>thin</code>.</b> A <code>nude</code> or <code>thin</code> fn has no frame: nothing lives on the stack across statements, and the compiler adds no prologue or epilogue (a nude fn is emitted as written, a thin fn only gets its <code>ret</code>). Anything that needs a frame slot is an error where it is written: <code>let</code>, a runtime <code>for</code>, a parameter, a result, a call to a fn that returns a struct (&ldquo;has no frame to hold the <code>S</code> result of <code>f</code>&rdquo;), and passing a struct by value, copied or as a literal. Pushes that are balanced within one statement are allowed: the arguments of a call to a plain fn, and the spilled left side of a binary operation. A nude fn that runs before <code>$sp</code> is valid (a trap handler before its stack switch) must therefore not call or nest operations until its <code>asm</code> has set <code>$sp</code>. <code>_entry</code> cannot be <code>thin</code>: nothing calls it, so its <code>ret</code> would return to garbage.</p>
+<p><b>Plain call sequence.</b> The caller evaluates the arguments left to right; each is computed in <code>$d0</code> and pushed (<code>subimm32 $sp, 4; store32 $sp, $d0</code>); then <code>call f</code>; then <code>add $sp, 4n</code>. The callee reserves its frame (<code>subimm32 $sp, 4*frame</code>), then copies each argument from above the return address into its own slot (the last argument is lowest), so parameters are ordinary assignable locals. The result is in <code>$d0</code>. <b>Every data register (<code>$d0</code>&ndash;<code>$d4</code>) is clobbered by any call</b>; nothing is kept in registers across statements, so this only matters for inline assembly. Recursion and mutual recursion work; there is no call-depth limit other than the stack.</p>
+<ul>
+<li>A parameter or result of struct type <code>S</code> (not <code>ptr S</code>) is passed by value through an address, see 7.11; scalar parameters and results are unchanged.</li>
+<li>The frame size is the <em>sum</em> of all slots in the fn (slots of sibling blocks are not reused) and is known at compile time. A struct literal bound by <code>let</code> reserves <code>1 + words</code> slots (7.8). The stack grows downwards in whole words.</li>
+<li>A plain fn without a return type simply falls off its end into <code>ret</code>, <em>except</em> the one named <code>_entry</code>: a plain <code>_entry</code> with no return type gets <b>no</b> <code>ret</code> and no frame epilogue beyond the stack fix-up, so execution would run into whatever code follows it. It MUST end by halting or looping. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></li>
+<li>A fn with a return type MUST <code>return</code> a value on every path; oakc rejects a fn whose end is clearly reachable (&ldquo;not all paths of `f` return a value&rdquo;; conservative rules in DN-11).</li>
+<li>A plain fn may be called as a statement whatever it takes and returns (the result, if any, is discarded); used as a value it needs a return type. A callee is a fn name or an expression of a fn pointer type (7.2.1); anything else (<code>ptr(args)</code>, <code>S.f(args)</code>, a word <code>let</code>) is an error (&ldquo;this cannot be called, it is not a fn pointer&rdquo;). A <code>thin</code> fn can only be called when it takes and returns nothing, a <code>nude</code> fn cannot be called.</li>
+<li>Calls may appear as: a statement; a <code>let</code> or assignment value; a <code>return</code> value; an argument or operand of another call, arithmetic or comparison. They may <em>not</em> appear inside an index expression or inside a field value of a runtime union literal (&ldquo;put it in a <code>let</code> first&rdquo;).</li>
+</ul>
+<pre class="oak"><code>get_pcb <span class="t-kw">fn</span>(pid: usz) <span class="t-kw">ptr</span> ProcessControlBlock {
+  <span class="t-kw">let</span> pid_dir_id = pid &gt;&gt; <span class="t-num">3</span>
+  <span class="t-kw">return</span> &amp;PROC_DIR[pid_dir_id]
+}
+trap_handler <span class="t-kw">fn</span> <span class="t-str">"nude"</span> { <span class="t-mac">enter!</span>  dispatch_interrupt()  <span class="t-mac">exit!</span> }     <span class="t-com">// entered by the CPU, not called</span>
+dispatch_interrupt <span class="t-kw">fn</span> <span class="t-str">"thin"</span> { <span class="t-kw">match</span> (<span class="t-kw">asm</span> { ctlr <span class="t-reg">$cr</span> }) { <span class="t-num">0</span> =&gt; page_fault_handler()  _ =&gt; { <span class="t-mac">debug!</span>  <span class="t-mac">halt!</span> } } }</code></pre>
+
+<h4 id="rt-fnptr">7.2.1 Fn pointers and indirect calls (DN-17)</h4>
+<p>A <b>fn pointer type</b> is written <code>fn(A, B) R</code> (<code>fn(A)</code> for no result): a one-word address of a plain fn with that many parameters of those types and that result. Parameter and result types are compared by their written text (an untyped parameter is a <code>u32</code>), so <code>fn(u32) u32</code> and <code>fn(ptr u8) u32</code> are different types. It is a storage type: a parameter, a result, a static (<code>H static fn(u32)</code>), an array element (<code>T static [4 fn(u32) u32]</code>), a struct field, or <code>ptr fn(..)</code>.</p>
+<p>A fn pointer is obtained from a fn's name, bare or as <code>@f</code>, in any value position (<code>T[i] = f</code>, <code>let p = f</code>, <code>apply(f, 1)</code>, <code>return f</code>); the bare name <code>f</code> and <code>@f</code> are the same constant. A <code>let</code> holding one remembers its type, <code>let g = p</code> too. Only a plain fn, or a <code>thin</code> fn that takes and returns nothing (<code>fn()</code>), has a fn pointer type; a <code>nude</code> fn and a <code>thin</code> fn with a signature are rejected where a typed fn pointer is expected, while an untyped static (a vector table) still takes any fn.</p>
+<p>It is called as <code>p(a, b)</code>, <code>T[i](a)</code>, <code>pick(n)(a)</code>, as a statement or, with a result type, as an expression. The arity is checked against the type; assigning, passing or returning a fn of another signature, a string or a non-zero int to a fn pointer place is an error (<code>0</code> and <code>null</code> are accepted, calling them crashes). A word read from memory (<code>deref</code>, an untyped field) is taken as is. <b>Sequence:</b> the arguments are pushed left to right exactly as for a direct call, then the callee is evaluated into <code>$d0</code> (so an index or call in the callee runs <em>after</em> the arguments), <code>callreg $d0</code> pushes the return address and jumps, then <code>add $sp, 4n</code>; the result is in <code>$d0</code>. The callee is an ordinary plain fn, nothing else differs from a direct call.</p>
+<p><b>Why <code>nude</code> and parameterised <code>thin</code> stay uncallable.</b> A <code>nude</code> fn is entered by the CPU or by a jump and is not required to end in <code>ret</code> (trap handlers end in <code>iret</code>; <code>_entry</code> halts), so a call would clobber the stack or never return. A <code>thin</code> fn has no frame and so no slots to copy stack arguments into; arguments are not passed in registers (all of <code>$d0</code>&ndash;<code>$d4</code> are scratch), so a parameter would need a frame, which makes it a plain fn. Callee-saved registers do not exist: every call clobbers <code>$d0</code>&ndash;<code>$d4</code>.</p>
+<h3 id="rt-locals">7.3 Locals: <code>let</code></h3>
+<p><code>let x = e</code> evaluates <code>e</code> to one word and stores it in a new frame slot. It is allowed only in a plain fn. The name is visible to the end of the enclosing block, may shadow, and is a mutable variable: <code>x = e</code> and <code>x += e</code> assign it. A local holds a 32-bit word whatever its source (a number, a pointer, a union value). The compiler additionally remembers, for pointer and union locals, the <em>pointee type</em> or <em>union type</em> inferred from the initialiser (a <code>ptr T</code> static or local, <code>&amp;place</code>, a call to a fn returning <code>ptr T</code>, pointer arithmetic, a <code>deref</code> of a <code>ptr Union</code>) so that field access works through it (7.7). The inferred type is fixed at the <code>let</code>; assigning a different pointer later does not change it. <code>let x: T = e</code> gives the local an explicit type instead: <code>T</code> is a storage type (<code>u8</code>, <code>u16</code>, <code>u32</code>), a union (the local is a word of that union: <code>let e: MemPageEntry = PAGE_DIR_TABLE[i]</code>, then <code>e.base</code>, <code>!e.present</code>), a struct (the value must be a struct of exactly that type, 7.10), a <code>ptr T</code> or <code>ptr [N T]</code> (pointee <code>T</code>) or a fn pointer type. The value must fit: a pointer into an int or union annotation, a struct into a pointer, a union word of another union, or <code>ptr U</code> into <code>ptr T</code> is the error &ldquo;expected a <code>T</code>, found &hellip;&rdquo;. Leniencies: any int expression is accepted for a pointer annotation (as for an assignment to a pointer, a nonzero constant gets the &ldquo;int assigned to a pointer without a cast&rdquo; warning, a cast or <code>0</code> does not) and for a union annotation (<code>let u: usz = a + b</code>); a <code>ptr opaque</code> converts to or from any <code>ptr T</code>. An array annotation is an error. The annotation, not the initialiser, fixes the type that field access, indexing and <code>deref</code> see. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+<p>Locals cannot be referenced inside an inline <code>asm { }</code> block (names there resolve at compile time). A scalar local has no address (<code>&amp;x</code> is an error); a local that owns a struct does (7.11).</p>
+
+<h3 id="rt-cf">7.4 Control flow</h3>
+<table>
+<tr><th>Construct</th><th>Semantics <span class="ph r" title="runtime">RUN</span></th></tr>
+<tr><td><code>if c { } [else if c2 { }]* [else { }]</code></td><td>Condition is tested at run time; chains are tested in order; <code>else</code> on the line of the <code>}</code>. A comparison condition branches directly on the CPU condition flag; any other condition is loaded and compared with zero: <b>non-zero is true</b> (there is no bool type). Constant conditions are still tested at run time (<code>if 1</code> emits a test); use <code>const if</code> to prune.</td></tr>
+<tr><td><code>loop { }</code></td><td>Repeats forever. <code>break</code> leaves the <em>innermost</em> <code>loop</code> or runtime <code>for</code>. A <code>break</code> inside a <code>match</code> arm leaves the enclosing loop. <code>continue</code> jumps to the top of the <em>innermost</em> loop. <code>break</code> with no enclosing loop is a compile error. No labels, no break value.</td></tr>
+<tr><td><code>while c { }</code></td><td>Repeats while <code>c</code> holds; <code>c</code> is tested before every pass with the same rules as an <code>if</code> condition (comparison on the flag, else non-zero is true; a type test is an error). <code>break</code> leaves the loop; <code>continue</code> jumps back to the test.</td></tr>
+<tr><td><code>for i &lt; N { }</code> &nbsp; <code>for i : a &lt; b { }</code> &nbsp; <code>&lt;=</code></td><td>Runtime counting loop (plain fn only). <code>i</code> is a new local initialised to <code>a</code> (default 0) once. Before each pass the bound test <code>i &lt; b</code> (or <code>&lt;=</code>) is evaluated, <b>unsigned</b>, with <code>b</code> re-evaluated every time (any run-time expression, including a link-time address expression); after each pass <code>i += 1</code>. The body may assign <code>i</code>. <code>break</code> skips the increment; <code>continue</code> jumps to it. <code>&lt;=</code> with bound <code>0xFFFFFFFF</code> never terminates. The variable is gone after the loop.</td></tr>
+<tr><td><code>match value { p =&gt; arm &hellip; _ =&gt; arm }</code></td><td>The scrutinee is any expression (or an <code>asm { }</code> block, in parentheses or bare); a run-time expression is evaluated once into <code>$d0</code>, an <code>asm</code> block's value is whatever is in <code>$d0</code> when it ends (unchecked). A pattern is a compile-time int in <code>-2^31..2^32-1</code>, a value at most once, or a range <code>a..b</code> (half-open) or <code>a..=b</code> (unsigned, non-empty); the default arm <code>_</code> is <b>mandatory and last</b>. All comparisons (<code>eqimm32</code>, or <code>ltimm32</code>/<code>leimm32</code> for a range, each followed by <code>cjump</code>) run in order before any arm, so <code>$d0</code> is intact on entry to an arm and the first matching pattern wins (ranges may overlap earlier or later arms); arms may clobber anything. An arm is a <code>{ block }</code> or a single statement; there is no fallthrough and no guards, bindings or or-patterns. An empty <code>match</code> is an error.</td></tr>
+<tr><td><code>return [e]</code></td><td>Plain fn: value (if the fn has a return type, which then is required) into <code>$d0</code>, jump to the shared epilogue. Thin fn: bare <code>return</code> is <code>ret</code>. Nude: error. With a type, a bare <code>return</code> is an error; without one, a value is an error.</td></tr>
+<tr><td><code>{ ... }</code></td><td>A nested block: scope for <code>let</code>.</td></tr>
+</table>
+
+<h3 id="rt-expr">7.5 Run-time expressions</h3>
+<p>An expression is <em>run-time</em> if it reads a local, a scalar static, memory (<code>deref</code>, an element or field), calls a fn, or involves an unfoldable address operation; otherwise the compiler folds it (5.2) and emits an immediate. All run-time arithmetic is on 32-bit words and <b>wraps</b>; all comparisons are <b>unsigned</b>; right shift is <b>logical</b>.</p>
+<table>
+<tr><th>Operator</th><th>Run-time support</th></tr>
+<tr><td><code>+ -</code></td><td>Full (<code>add32</code>/<code>sub32</code>), with pointer scaling (7.7).</td></tr>
+<tr><td><code>&amp; | ^ &lt;&lt; &gt;&gt;</code></td><td>Full. A compile-time right operand uses the immediate form (shift amount MUST be 0..31). Variable shifts use <code>shl32</code>/<code>shr32</code>.</td></tr>
+<tr><td><code>* / %</code></td><td><b>Only</b> when one side is a compile-time power of two (<code>x * 8</code>, <code>8 * x</code>, <code>x / 4</code> logical, <code>x % 16</code>): the ISA has no multiply or divide. Anything else: &ldquo;cannot be computed at runtime unless the right side is a compile-time power of two&rdquo;. Compile-time <code>*</code> <code>/</code> <code>%</code> on folded operands is unrestricted (5.2).</td></tr>
+<tr><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>Unsigned; result 0 or 1 as a value; direct flag branch in <code>if</code>/<code>for</code>.</td></tr>
+<tr><td><code>&amp;&amp; ||</code></td><td>Short-circuit; operands are normalised with <code>!= 0</code>; result 0 or 1.</td></tr>
+<tr><td><code>!x</code></td><td>1 if zero else 0. <code>~x</code> bitwise not. <b>Unary <code>-x</code> of a run-time value is not supported</b> (use <code>0 - x</code> or <code>~x + 1</code>); unary minus of a constant folds.</td></tr>
+</table>
+<p><b>Operand shape.</b> Any expression tree works at run time, to any depth, in every position: if the right operand of a run-time binary operation could clobber <code>$d2</code> (a nested operation, a call, a union literal) the left operand waits on the stack ($sp-relative temporary) while it is computed; otherwise it waits in <code>$d2</code>. Only <code>*</code>, <code>/</code> and <code>%</code> still need a compile-time power-of-two right side (the ISA has no multiply or divide). <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+
+<h3 id="rt-store">7.6 Assignment and places</h3>
+<p>The statement forms are <code>place = e</code> and the compound forms <code>place op= e</code> for <code>op</code> in <code>+ - | &amp; ^ * &lt;&lt; &gt;&gt;</code>; <code>place op= e</code> means <code>place = place op e</code>. <code>*=</code> needs a compile-time power-of-two right side (the ISA has no multiply), and <code>+=</code>/<code>-=</code> on a pointer scale like pointer arithmetic. Valid places:</p>
+<table>
+<tr><th>Place</th><th><code>=</code></th><th><code>op=</code></th><th>Notes</th></tr>
+<tr><td>a <code>let</code>/param/<code>for</code> local <code>x</code></td><td>yes</td><td>yes</td><td></td></tr>
+<tr><td>static scalar <code>X</code></td><td>yes</td><td>yes</td><td>stored at the width of its type</td></tr>
+<tr><td>array element <code>A[i]</code>, any nesting <code>A[i].f.g[j]</code></td><td>yes</td><td>yes</td><td>index rules in 7.7</td></tr>
+<tr><td>struct field of a static <code>S.f</code></td><td>yes</td><td>yes</td><td></td></tr>
+<tr><td>union bit-field <code>X.f</code> (static), <code>x.f</code> (local union word), <code>p.f</code></td><td>yes</td><td><b>no</b> (&ldquo;assign <code>field = field op value</code>&rdquo;)</td><td>read-modify-write, below</td></tr>
+<tr><td><code>local.f</code> where <code>local</code> holds a struct/union pointer</td><td>yes</td><td>yes</td><td>not for a bit-field</td></tr>
+<tr><td><code>deref ptr</code></td><td>yes</td><td>yes</td><td>store at the pointee's width</td></tr>
+<tr><td>whole struct or array, a field through a <code>ptr</code> static (<code>G.f</code>), <code>&amp;x</code>, an rvalue</td><td colspan="2">error</td><td>&ldquo;is a S, assign to one of its fields&rdquo;, &ldquo;is an array, assign to an element&rdquo;</td></tr>
+</table>
+<ul>
+<li><b>Store width</b> follows the place's type: 8, 16 or 32 bits. A constant that does not fit is a compile error (<code>300</code> into <code>u8</code>: &ldquo;does not fit in 8 bits&rdquo;); a non-constant is silently truncated by the store. A 32-bit store of a negative constant is its two's-complement word.</li>
+<li><b>Bit-field store</b> (<code>X.f = v</code>): a constant is folded and shifted into place; a run-time value is masked to the field width (an oversized value is cut, not an error) and shifted; then the word is read, the field's bits cleared, OR-ed and written back, leaving the other bits untouched.</li>
+<li><b>Value forms</b> on the right-hand side: any run-time or constant expression; <code>&amp;place</code> (checked against the target's pointee); a plain fn <em>name</em> (stores that fn's address, used for vector tables: <code>INTERRUPT_TABLE[i] = trap_handler</code>; this works only in a static-place assignment, DN-8); a struct literal (7.8).</li>
+<li>Evaluation order: the right-hand value is computed first (it may call fns), then the target address; a target index with a call is rejected.</li>
+</ul>
+
+<h3 id="rt-ptr">7.7 Pointers, indexing, field and bit-field access</h3>
+<h4>Address-of and dereference</h4>
+<ul>
+<li><code>@name</code> is a <span class="ph l" title="link-time">LINK</span> address value (of a static or fn). <code>&amp;place</code> is the address of a static, or an element or field of one (<code>&amp;T[i]</code>, <code>&amp;S.f</code>); with a run-time index the address is computed at run time. It is accepted as the value of a <code>let</code>, an assignment to a pointer static or local, or a return, and must not name an array as a whole (&ldquo;index it first&rdquo;). There is no address of a local or of a <code>deref</code>.</li>
+<li><code>deref p</code> loads the word at address <code>p</code>, with the width of the pointee type if known and a storage type (<code>ptr u8</code> reads 8 bits zero-extended; <code>ptr u32</code>, <code>ptr opaque</code> and unknown read 32). <code>deref p = v</code> stores likewise. The operand of <code>deref</code> may be any pointer-valued expression, including <code>deref</code> itself (<code>deref deref pp</code>), but pointee tracking does not continue through the inner <code>deref</code>, so the outer access defaults to 32 bits (a latent bug for <code>ptr ptr u8</code>, DN-18). A <code>ptr</code> to a struct cannot be dereferenced as a whole (&ldquo;read one of its fields&rdquo;).</li>
+</ul>
+<h4 id="rt-cast">Casts: <code>expr as TYPE</code></h4>
+<ul>
+<li><code>TYPE</code> is <code>ptr T</code> (<code>T</code> as in a <code>ptr</code> type: <code>opaque</code>, <code>u8 u16 u32</code>, a union, a struct or another <code>ptr</code>) or one of <code>u8 u16 u32</code>. Any other target (a struct, a union, an array, an unknown name) is an error. A struct or array value cannot be cast (&ldquo;take its address with <code>&amp;</code>&rdquo;); a union value or any word can. A union such as <code>usz</code> is not a cast target; cast to <code>u32</code>.</li>
+<li>A pointer is one 32-bit word, so int &rarr; pointer, pointer &rarr; int, <code>ptr A</code> &rarr; <code>ptr B</code> and <code>x as u32</code> generate <b>no code</b>; the result only carries the new static type. <code>as u8</code> / <code>as u16</code> of a run-time value emit one <code>andimm32</code> (0xFF / 0xFFFF); on a constant they fold (<code>0x12345 as u8</code> is 0x45; <code>-1 as u32</code> is 4294967295). A constant converted to a pointer must fit 32 bits. A link-time address (<code>@x</code>, a <code>const { }</code> holding one) passes through <code>as ptr T</code> and <code>as u32</code> but cannot be cut to 8 or 16 bits.</li>
+<li>The type is tracked afterwards exactly like that of a pointer local: <code>let t = x as ptr MemPageEntry</code> then <code>t[i]</code>, <code>t.present</code>, <code>deref t</code>, <code>t + 1</code> (scaled) and <code>&amp;t[i]</code> work. A cast is usable inline wherever a value is: an argument, a <code>return</code>, the right side of an assignment to a <code>ptr T</code> static or an element of an array of pointers (<code>PROC_DIR[i] = frame as ptr ProcessControlBlock</code>), operands of <code>+ -</code> and the operand of <code>deref</code> (<code>deref (p as ptr u32)</code> needs a name or non-parenthesised operand, DN-4). A cast to a sized pointer type is a run-time expression even from a constant, so <code>(0x1000 as ptr S) + 1</code> scales.</li>
+<li>A cast is a value, not a place: <code>(x as ptr S)[i]</code> and <code>(x as ptr S).f</code> are errors that ask for a <code>let</code> first.</li>
+<li><code>null</code> is the zero pointer: a compile-time <code>0</code> of type <code>ptr opaque</code> that may be assigned to and compared with any pointer (<code>P = null</code>, <code>if P == null</code>); a declaration or local named <code>null</code> shadows it (DN-9).</li>
+<li>Constants: <code>K const = 0x1000 as ptr opaque</code> is just the integer 0x1000 (there is no constant-pointer type); it folds as <code>0x1000</code>. <code>as</code> is also accepted inside <code>const { }</code> on ints and addresses.</li>
+</ul>
+<h4>Pointer arithmetic</h4>
+<ul>
+<li><code>ptr T + n</code> and <code>n + ptr T</code> add <code>n * sizeof(T)</code> (a shift for power-of-two sizes, shift-and-add for others). <code>ptr opaque</code>, array names and <code>@x</code> are byte pointers: unscaled.</li>
+<li><code>ptr T - n</code> likewise. <code>ptr T - ptr T</code> (same <code>T</code>) is a count of <code>T</code>s, computed with a right shift, so <code>sizeof(T)</code> MUST be a power of two. An array name counts as a pointer to its element type, so <code>ptr T - ARRAY</code> and <code>ARRAY - ptr T</code> also count elements, and <code>ptr T - @x</code> counts <code>T</code>s; only when neither side has a pointee type (<code>@x - @y</code>, <code>ptr opaque</code>) is the difference in bytes (DN-10). Different pointee types: error. <code>ptr + ptr</code> and <code>int - ptr</code>: errors. Comparison of pointers is plain unsigned comparison.</li>
+<li><code>p += n</code> on a pointer local or static scales the same way.</li>
+</ul>
+<h4>Indexing</h4>
+<ul>
+<li><code>A[i]</code> on a <b>static array</b>: constant <code>i</code> is bounds-checked at compile time (&ldquo;index N is out of range&rdquo;, negative is an error) and folds into the address; a run-time <code>i</code> is scaled by the element size and added at run time with <b>no bounds check</b>. Arrays of structs and arrays inside structs index to any depth (<code>G[i].b[j]</code>); up to two run-time indices share <code>$d0/$d4</code> scratch.</li>
+<li><code>P[i]</code> through a <b>pointer</b>: the element <code>i</code> <code>T</code>s past the address the pointer holds (<code>T</code> not <code>opaque</code>); always run time, readable and writable, a constant index is not compile-checked. The pointer may be a <code>ptr T</code> static, a pointer <b>field</b> (<code>X.p[i]</code>), an element of an <b>array of pointers</b> (<code>R[i][j]</code>, <code>X.q[i][j]</code>), or a <code>let</code> local or fn parameter whose pointee type is known (<code>p[i]</code>). The element may itself be a struct, so <code>P[i].f</code> works. Pointee tracking is <em>one level deep</em>: for <code>ptr ptr T</code> the inner pointer is not tracked.</li>
+<li>Not indexable: a <code>let</code> local not known to hold a pointer (&ldquo;is a local that is not known to hold a pointer (<code>ptr T</code>), so it cannot be indexed&rdquo;), a <code>ptr opaque</code>, a call result or other expression (<code>f()[1]</code>: &ldquo;can only assign to a static, or an element or field of one&rdquo;), an array of arrays, an array by name in a value context (<code>G + 1</code>; write <code>@G + 1</code>), and an element of an array of pointers used directly as a struct pointer (<code>R[1].a</code> must be written <code>R[1][0].a</code>).</li>
+<li>An index expression cannot contain a call.</li>
+</ul>
+<h4>Fields</h4>
+<ul>
+<li><b>Reading a constant place.</b> A read of a static place with constant indices and fields (<code>B[1]</code>, <code>G.a</code>, <code>A[1].a</code>, <code>G.in.b</code>) is a run-time load in every expression position: <code>H = G.a</code>, <code>G.a + 1</code>, <code>if B[1] == 1</code> and <code>let y = G.a</code> all work, as does a run-time index (<code>B[i]</code>). It is the same load whichever form is used, and is never folded at compile time, so it is not valid in a <code>const</code> declaration or <code>const { }</code>. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></li>
+<li><code>S.f.g</code> on a static place: struct fields by name, offsets folded at compile time (run-time if an index above it is dynamic).</li>
+<li>Through a pointer <b>local</b> whose pointee is a known struct: <code>p.a.b</code> reads or writes the field at <code>p + offset</code> at the field's width; nested struct fields are followed; array fields are not accessible (&ldquo;is an array&rdquo;). Through a pointer <b>static</b> (<code>G.a</code> with <code>G: ptr S</code>) it is an error, because <code>G</code> is a <code>ptr</code>, not a struct; copy it to a local first (<code>let p = G; p.a</code>) or index it (<code>G[0].a</code>), which works through any indexable pointer, <code>p[i].f</code> included. The same applies to a pointer field (<code>Q.p.a</code> is an error, <code>Q.p[0].a</code> works).</li>
+<li>Union bit-fields: <code>x.f</code> with <code>x</code> a union-typed place or a local holding a union word or a pointer to a union reads <code>(word &gt;&gt; shift) &amp; mask</code> (zero-extended, no mask if the field reaches the top bit); assignment is the read-modify-write of 7.6. A field of a field is an error (&ldquo;it has no fields&rdquo;).</li>
+<li>A <code>let</code> local gets union type from <code>let x = deref p</code> where <code>p: ptr Union</code>; from an arbitrary static read (<code>let x = G</code>) it does <em>not</em> (so <code>x.f</code> fails; use a pointer, <code>let p = &amp;G</code>, instead).</li>
+</ul>
+
+<h3 id="rt-lit">7.8 Struct and runtime union literals</h3>
+<p><code>{: S .f = v, ... }</code> for a <b>struct</b> <code>S</code> is a run-time store of every word of the struct. It may appear as: the initialiser of a <code>let</code> (a struct local, 7.10); the right side of an assignment to a static place of type <code>S</code> (<code>STATIC = {: S ... }</code>, <code>STATIC[i] = &hellip;</code>), to a struct local or a struct field of one, or of <code>deref p = &hellip;</code> with <code>p: ptr S</code>; an argument for a by-value parameter <code>S</code>; or the operand of <code>return</code> in a fn returning <code>S</code> (7.11). Unnamed fields are zeroed; array fields cannot be set (&ldquo;assign its elements afterwards&rdquo;); a nested struct field takes a nested literal; <code>sizeof(S)</code> MUST be a multiple of 4; sub-word fields are stored with <code>store8/16</code> after the word stores; a field set twice is an error. A struct literal in any other position is an error (&ldquo;a literal is written to memory&rdquo;).</p>
+<p>A <b>union</b> literal whose field values are run-time ints is built with shifts and ors in registers (each field value masked to its width, <em>cut</em> not rejected); constant fields are folded and must fit. A field value of a run-time union literal cannot call a fn, and may only be an int (no address except through a <code>const { }</code> in a compile-time literal).</p>
+
+<h3 id="rt-asm">7.9 Inline assembly</h3>
+<p><code>asm { ... }</code> as a statement splices instructions into the fn body. Names inside resolve at <b>compile time</b> only (consts, <code>@name</code>, <code>Type.property</code>, <code>const for</code> variables, enclosing asm parameters); a <code>let</code> or parameter is not visible. The compiler keeps no values in registers across statements, so inline asm may freely clobber <code>$d0</code>&ndash;<code>$d4</code> but MUST preserve <code>$sp</code> as seen by the frame (slots are <code>$sp</code>-relative) and MUST NOT jump out of the fn expecting frame teardown. In a nude fn there is no such obligation. <code>asm { }</code> as a value is accepted only as a <code>match</code> scrutinee (7.4).</p>
+<p>Register-name operands (<code>$d0&hellip;$d4</code>, <code>$fp</code>, <code>$sp</code>, <code>$pc</code>, <code>$s</code>, <code>$flags</code>, <code>$ir</code>, <code>$dr</code>) and control registers (<code>$cx $cr $cvt $epc $cpr $epr $cdir $cflags</code>) come from the ISA. The compiler's scratch use: <code>$d0</code> value/result, <code>$d1</code> addresses, <code>$d2</code> left operand / pointer, <code>$d3</code> pending store value, <code>$d4</code> index accumulation and union packing. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+
+<h3 id="rt-irq">7.10 Interrupts, traps and privileged code</h3>
+<p>There is no language-level interrupt construct. A handler is an ordinary <code>nude</code> fn (or a plain fn reached through one) that saves state with an <code>asm</code> function, calls <code>thin</code>/plain fns, restores and returns with <code>iret</code>. Registration is a data store of the fn's address into a vector table the program owns, followed by writing its address into the vector-table control register:</p>
+<pre class="oak"><code>INTERRUPT_TABLE <span class="t-kw">static</span> [<span class="t-num">32</span> usz]
+_entry <span class="t-kw">fn</span> <span class="t-str">"nude"</span> {
+  <span class="t-kw">const</span> <span class="t-kw">for</span> i &lt; <span class="t-num">32</span> { INTERRUPT_TABLE[i] = trap_handler }   <span class="t-com">// fn name = its address (link time), stored at run time</span>
+  <span class="t-kw">asm</span> { mov <span class="t-reg">$d0</span>, <span class="t-adr">@INTERRUPT_TABLE</span>
+        ctlw <span class="t-reg">$cvt</span> }                                       <span class="t-com">// privileged control-register write</span>
+  …
+}
+dispatch <span class="t-kw">fn</span> <span class="t-str">"thin"</span> { <span class="t-kw">match</span> (<span class="t-kw">asm</span> { ctlr <span class="t-reg">$cr</span> }) { <span class="t-num">0</span> =&gt; page_fault()  <span class="t-num">16</span> =&gt; syscall_handler()  _ =&gt; { <span class="t-mac">halt!</span> } } }</code></pre>
+<p>System calls (<code>syscall</code>), <code>iret</code>, <code>ctlr</code>, <code>ctlw</code>, <code>debug</code> and paging control are ISA instructions written in <code>asm</code>; Oak does not model privilege levels. <span class="ph i" title="the implementation is the only authority">IMPL-ONLY</span></p>
+
+<h3 id="rt-agg">7.11 Structs as values</h3>
+<p>A struct is a value in locals, assignments, parameters and results. A <b>struct expression</b> is a struct static, an element or field of one (<code>G</code>, <code>A[i]</code>, <code>G.in</code>), <code>deref p</code> and <code>p[i]</code> for <code>p: ptr S</code>, a struct local or a struct field of a pointer or struct local (<code>c.in</code>), a call of a fn that returns <code>S</code>, or a literal <code>{: S ... }</code>. Its size MUST be a multiple of 4 and at most 1024 bytes (else an error); a union is a single word and was always a value.</p>
+<ul>
+<li><b>Local.</b> <code>let c = E</code> copies the words of <code>E</code> into the frame right after the slot of <code>c</code> (<code>1 + words</code> slots); the slot holds the address of the copy. Afterwards <code>c</code> is independent of <code>E</code>. <code>c.x</code>, <code>c.in.b</code>, <code>c.x = v</code>, bit-fields of a union field (<code>!c.present</code>) work exactly as through a pointer local. <code>&amp;c</code> and <code>&amp;c.in</code> are pointers into the copy: valid until the fn returns, dangling after (not checked). In a value position that is not a struct copy (a <code>ptr S</code> argument, <code>deref</code>) the name <code>c</code> is that address, as before. <code>let d = c</code> copies. A struct local is not a pointer: <code>c = p</code> with <code>p: ptr S</code> is an error.</li>
+<li><b>Assignment.</b> <code>A = B</code>, <code>A[i] = c</code>, <code>deref p = c</code>, <code>c = A[i]</code>, <code>c.in = G.in</code>, <code>c = f()</code> copy every word of the right side over the left, front to back (an inline word copy, unrolled up to 8 words, else a loop on <code>$d3</code>). Both sides must be the same struct type; a mismatch, or a non-struct value, is an error. Source and destination are the same object or disjoint ones, so the order does not matter. <code>op=</code> on a struct is an error.</li>
+<li><b>By-value parameter</b> <code>f fn(c: S)</code>: the caller makes a copy of the argument in a fresh space of its own frame and pushes the <em>address</em> of that copy as the argument word (a call or a literal as argument already is a fresh struct and is not copied again). The callee treats <code>c</code> as a struct local that lives in the caller's copy: mutations stay in the copy, so they are invisible to the caller's original. The argument must be a struct expression of type <code>S</code>.</li>
+<li><b>Result</b> <code>f fn() S</code>: the caller reserves space for the result in its frame and pushes its address as a <b>hidden first argument</b> (before the declared ones); the callee copies the <code>return</code> operand there (a literal is stored there directly) and also returns the address in <code>$d0</code>. A caller that binds the call with <code>let c = f()</code> keeps that space as <code>c</code>; otherwise it is copied once. A <code>nude</code> or <code>thin</code> fn cannot take or return a struct. Scalar parameters and results are passed exactly as in 7.2.</li>
+</ul>
+<pre class="oak"><code>bump <span class="t-kw">fn</span>(c: S) <span class="t-kw">u32</span> { c.x += <span class="t-num">1</span>  <span class="t-kw">return</span> c.x }     <span class="t-com">// the caller's S is unchanged</span>
+mk <span class="t-kw">fn</span>(n: <span class="t-kw">u32</span>) S { <span class="t-kw">return</span> {: S .x = n } }
+main <span class="t-kw">fn</span> { <span class="t-kw">let</span> c = G   c.x = <span class="t-num">9</span>   A[<span class="t-num">1</span>] = c   <span class="t-kw">let</span> d = mk(<span class="t-num">3</span>)   <span class="t-kw">let</span> r = bump(d) }</code></pre>
+<p>Limits: a struct is not comparable and cannot be an operand of an arithmetic operator; <code>f().x</code> (a field of a call) needs a <code>let</code> first; arrays of structs are not locals; <code>c.$size</code> is not accepted (use <code>S.$size</code>); a fn with a struct result must <code>return</code> on every path (checked as in DN-11).</p>
+
+<h2 id="conformance">8. Conformance table</h2>
+<p>Status of each language feature in the current implementation. &ldquo;Implemented&rdquo; means the feature is accepted and compiled with the semantics above; limitations are listed in the last column and repeated in section 9 where they are a runtime gap.</p>
+<table>
+<tr><th>Feature</th><th>Phase</th><th>Status</th><th>Limitations / notes</th></tr>
+<tr><td>Lexical: comments, ints, strings, registers</td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st ok">Implemented</span></td><td>block comments do not nest; no char literals</td></tr>
+<tr><td><code>const</code> declarations, folding, typed consts</td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st ok">Implemented</span></td><td>unsigned 32-bit, as at run time (DN-6)</td></tr>
+<tr><td><code>const if</code>, type tests</td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st ok">Implemented</span></td><td>no type test in plain <code>if</code></td></tr>
+<tr><td><code>const for</code> unrolling</td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st ok">Implemented</span></td><td>max 4096 per loop; bounds compile-time ints only; no global output cap</td></tr>
+<tr><td><code>asm</code> functions, <code>name!</code>, <code>report</code></td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st ok">Implemented</span></td><td>depth limit 64 only; args are compile-time values (cannot pass locals)</td></tr>
+<tr><td>Struct layout, <code>.$size .$align .$offset .$len</code></td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st ok">Implemented</span></td><td>no <code>sizeof(type)</code> for builtins or statics; explicit <code>struct(bits)</code> supported</td></tr>
+<tr><td>Union bit-fields, literals, properties</td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st ok">Implemented</span></td><td>union fields not comma-separable; field values in literals must be ints (one address in topmost field)</td></tr>
+<tr><td><code>static</code> scalars, arrays, structs, <code>align(N)</code></td><td><span class="ph c" title="compile-time">COMPILE</span><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td>initialisers: scalar ints only; no array/struct initialisers; auto page alignment is implicit</td></tr>
+<tr><td>Array types</td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st part">Partial</span></td><td>one dimension; element is a name or <code>ptr T</code> (<code>[n ptr T]</code> now accepted); no <code>[n [m T]]</code>; statics and struct fields only</td></tr>
+<tr><td><code>ptr T</code>, <code>ptr opaque</code></td><td><span class="ph c" title="compile-time">COMPILE</span><span class="ph r" title="runtime">RUN</span></td><td><span class="st part">Partial</span></td><td>weakly checked (ints assign to pointers freely); no null literal; pointee tracking is best-effort</td></tr>
+<tr><td><code>const { }</code>, <code>@name</code>, section macros</td><td><span class="ph l" title="link-time">LINK</span></td><td><span class="st ok">Implemented</span></td><td>no comparisons or logical operators inside; <code>static x u32 = @y</code> needs <code>const { }</code></td></tr>
+<tr><td>Layout symbols <code>__text_start</code>&hellip;<code>__image_end</code></td><td><span class="ph l" title="link-time">LINK</span></td><td><span class="st ok">Implemented</span></td><td>cannot size or align anything</td></tr>
+<tr><td>Link-time values promoted to run time in fn bodies</td><td><span class="ph l" title="link-time">LINK</span><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td>behaviour depends on whether the expression is inside <code>const { }</code> (DN-12)</td></tr>
+<tr><td>Plain fns: params, return, recursion</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st part">Partial</span></td><td>one-word values (or a struct by value, 7.11); a void fn with parameters is a call statement</td></tr>
+<tr><td><code>"thin"</code> fns</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td>no params/results/locals by design</td></tr>
+<tr><td><code>"nude"</code> fns</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td>cannot be called from Oak; no <code>return</code>/<code>let</code>/runtime <code>for</code></td></tr>
+<tr><td><code>let</code> locals, assignment, <code>+=</code></td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st part">Partial</span></td><td>all compound operators except on bit-fields; no local arrays; <code>&amp;local</code> only of a struct local (7.11)</td></tr>
+<tr><td><code>if</code> / <code>else if</code> / <code>else</code></td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td><code>else</code> must share the closing-brace line</td></tr>
+<tr><td><code>loop</code>, <code>break</code>, runtime <code>for i : a &lt; b</code></td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td><code>continue</code> and <code>while</code> are implemented; no labels; <code>for</code> counts up by 1 only, unsigned</td></tr>
+<tr><td><code>match</code></td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td>any expression as scrutinee; constant and range patterns (<code>a..b</code>, <code>a..=b</code>); mandatory <code>_</code></td></tr>
+<tr><td>Arithmetic and bitwise operators</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st part">Partial</span></td><td>unsigned only; <code>* / %</code> only by constant powers of two; no run-time unary minus; right operand of an operation may not itself be an operation</td></tr>
+<tr><td>Comparisons and <code>&amp;&amp; ||</code></td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td>unsigned only</td></tr>
+<tr><td>Indexing</td><td><span class="ph c" title="compile-time">COMPILE</span><span class="ph r" title="runtime">RUN</span></td><td><span class="st part">Partial</span></td><td>static arrays, and any pointer place whose pointee type is known (<code>ptr T</code> statics, pointer fields, arrays of pointers, pointer locals and parameters); one level of pointer tracking; not on call results or unknown locals; no run-time bounds check</td></tr>
+<tr><td><code>deref</code>, pointer arithmetic</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st part">Partial</span></td><td>width of nested <code>deref</code> defaults to 32 bits; <code>*p</code> not accepted; <code>deref (p)</code> mis-parses</td></tr>
+<tr><td>Reading a constant place (<code>G.a</code>, <code>B[1]</code>) in expressions</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td>a run-time load in any expression position (formerly DN-24)</td></tr>
+<tr><td>Struct field access</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st part">Partial</span></td><td>on static places and on pointer <em>locals</em>; not through a <code>ptr</code> static or an expression; whole-struct copy, by-value parameters and results (7.11)</td></tr>
+<tr><td>Bit-field read/write</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td>no compound assignment on a bit-field; reads need a typed place or typed pointer local</td></tr>
+<tr><td>Struct literals</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st part">Partial</span></td><td><code>let</code> init, static place, <code>deref p</code>, struct local, argument, <code>return</code> (7.11); size multiple of 4; arrays not settable</td></tr>
+<tr><td>Inline <code>asm { }</code></td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st ok">Implemented</span></td><td>cannot name run-time locals</td></tr>
+<tr><td>Interrupts/traps</td><td><span class="ph r" title="runtime">RUN</span></td><td><span class="st part">Partial</span></td><td>by convention via <code>nude</code> fns + asm + vector table; no attribute or privilege model</td></tr>
+<tr><td>Imports/modules</td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st part">Partial</span></td><td>only the implicit sibling <code>core.oak</code>; flat namespace</td></tr>
+<tr><td>Diagnostics with multiple errors per run</td><td><span class="ph c" title="compile-time">COMPILE</span></td><td><span class="st ok">Implemented</span></td><td></td></tr>
+</table>
+
+<h2 id="gaps">9. Gaps in runtime features</h2>
+<p>A checklist of features a systems language usually has, each verified by reading <code>oakc/src/lib.rs</code> or by compiling a small program with <code>oakc FILE --no-core --emit asm</code> on the working copy. Status: <span class="st ok">Working</span> / <span class="st part">Partial</span> / <span class="st miss">Missing</span>.</p>
+
+<table>
+<tr><th style="width:24%">Feature</th><th style="width:9%">Status</th><th>Evidence</th></tr>
+<tr><td>Function parameters (scalar)</td><td><span class="st ok">Working</span></td><td><code>f fn(a: u32, b: u32) u32</code>; args pushed left to right, copied to slots.</td></tr>
+<tr><td>Parameter type enforcement</td><td><span class="st part">Partial</span></td><td>types only need to exist; <code>a: u8</code> is not masked, an int may be passed for a <code>ptr</code>; a struct parameter <code>c: S</code> is passed by value (7.11) and its argument type is checked.</td></tr>
+<tr><td>Return values (one word)</td><td><span class="st ok">Working</span></td><td><code>return e</code> loads <code>$d0</code> and jumps to the epilogue; <code>ptr T</code> return types propagate pointee.</td></tr>
+<tr><td>All-paths-return check</td><td><span class="st miss">Missing</span></td><td><code>f fn u32 { if G == 1 { return 1 } }</code> compiles; result is garbage on the fall-through path.</td></tr>
+<tr><td>Recursion</td><td><span class="st ok">Working</span></td><td><code>g fn(a: u32) u32 { if a == 0 { return 1 } return g(a - 1) }</code> compiles; frames are on the stack.</td></tr>
+<tr><td>Nested calls in expressions</td><td><span class="st ok">Working</span></td><td><code>f(f(1, 2), x + 1)</code>, <code>f(2) + f(3)</code>; but not in an index expression.</td></tr>
+<tr><td>Struct return</td><td><span class="st ok">Working</span></td><td><code>f fn() S</code>: hidden first argument, the address of the caller's space (7.11). No multiple return values.</td></tr>
+<tr><td>Local scalar variables</td><td><span class="st ok">Working</span></td><td><code>let</code>, assignment, <code>+=</code>; block scoping and shadowing.</td></tr>
+<tr><td>Local arrays</td><td><span class="st miss">Missing</span></td><td><code>let a = [4 u32]</code> is a syntax error; arrays exist only as statics and struct fields.</td></tr>
+<tr><td>Local structs by value</td><td><span class="st ok">Working</span></td><td><code>let c = G</code> / <code>deref p</code> / <code>p[i]</code> / <code>f()</code> / <code>{: S ... }</code> copy into the frame; fields, bit-fields and <code>&amp;c</code> work; multiple of 4, at most 1024 bytes (7.11).</td></tr>
+<tr><td>Struct copy / pass-by-value / assignment</td><td><span class="st ok">Working</span></td><td><code>X = Y</code>, <code>A[i] = c</code>, <code>deref p = c</code>, <code>f(c)</code> by value (a copy is passed by address). Not comparable; no <code>f().x</code>.</td></tr>
+<tr><td>Casts / int-pointer conversions</td><td><span class="st part">Partial</span></td><td><code>expr as ptr T</code>, <code>as u8/u16/u32</code> (7.7). Implicit int &harr; pointer is still accepted without checks (<code>P = 0x1000</code>, <code>P = G</code>); inline <code>(x as ptr S)[i]</code> / <code>.f</code> need a <code>let</code>; no union (<code>usz</code>) targets.</td></tr>
+<tr><td>Width conversion (narrowing / widening)</td><td><span class="st part">Partial</span></td><td>loads zero-extend, stores truncate; constants range-checked; no sign extension anywhere.</td></tr>
+<tr><td>Signed integers</td><td><span class="st miss">Missing</span></td><td>no signed type; <code>if x &lt; 0</code> with <code>x = 0 - 1</code> compiles but is unsigned (<code>0 - 1 &gt; 0</code>), at compile time as well since DN-6; the LSP docs say so. No arithmetic shift.</td></tr>
+<tr><td>Unsigned arithmetic and comparison</td><td><span class="st ok">Working</span></td><td>all compares emit <code>lt32/le32/eq32/ne32</code> (unsigned); add/sub wrap.</td></tr>
+<tr><td>Multiplication, division, remainder at run time</td><td><span class="st part">Partial</span></td><td>only by a compile-time power of two (<code>x * 8</code>, <code>x / 4</code>, <code>x % 16</code>); <code>x * y</code>: &ldquo;cannot be computed at runtime unless the right side is a compile-time power of two (the ISA has no multiply or divide)&rdquo;.</td></tr>
+<tr><td>Run-time unary minus</td><td><span class="st miss">Missing</span></td><td><code>G = -x</code> (x a local) &rarr; &ldquo;unknown name <code>x</code>&rdquo; (misleading: the operand is evaluated at compile time).</td></tr>
+<tr><td>Shifts</td><td><span class="st ok">Working</span></td><td><code>a &lt;&lt; b</code>, <code>a &gt;&gt; 1</code> with variable or constant amounts; logical right shift; constant amount outside 0..31 rejected; variable amount &gt;= 32 is ISA-defined.</td></tr>
+<tr><td>Bitwise <code>&amp; | ^ ~ !</code></td><td><span class="st ok">Working</span></td><td><code>and32/or32/xor32</code>, immediates, <code>xorimm32 -1</code>.</td></tr>
+<tr><td>Chained operations</td><td><span class="st ok">Working</span></td><td>any tree, any depth, any position: <code>a | b ^ 1</code>, <code>a - (b + c)</code>, <code>(a+1) &amp; (a+2)</code>, calls inside operands (DN-16). Only <code>*</code> <code>/</code> <code>%</code> need a compile-time power-of-two right side.</td></tr>
+<tr><td>Short-circuit <code>&amp;&amp;</code> <code>||</code></td><td><span class="st ok">Working</span></td><td><code>runtime_logic</code>: evaluates the right side only if needed; result 0/1.</td></tr>
+<tr><td>else-if chains</td><td><span class="st ok">Working</span></td><td><code>if a { } else if b { } else { }</code>; <code>else</code> on a new line is an error. Also in <code>const if</code>. <code>--map</code> gives each <code>else if</code> condition its own line.</td></tr>
+<tr><td><code>while c { }</code></td><td><span class="st ok">Working</span></td><td>test <code>continue_in_loop_for_while</code>. Counted loops with a step other than +1 still need <code>while</code> or <code>loop</code>.</td></tr>
+<tr><td><code>continue</code></td><td><span class="st ok">Working</span></td><td>in <code>loop</code>, <code>while</code>, runtime <code>for</code> (jumps to the increment) and <code>const for</code> (end of that copy); an error elsewhere.</td></tr>
+<tr><td>Labelled / multi-level <code>break</code>, break with value</td><td><span class="st miss">Missing</span></td><td><code>Stmt::Break</code> carries only a span; leaves innermost loop.</td></tr>
+<tr><td><code>break</code> inside <code>match</code> inside <code>loop</code></td><td><span class="st ok">Working</span></td><td>test <code>match_in_loop_breaks_the_loop_and_nests</code>.</td></tr>
+<tr><td><code>match</code> / switch</td><td><span class="st part">Partial</span></td><td>any expression or <code>asm { &hellip; }</code> scrutinee; constant patterns (consts allowed) and ranges; first match wins, values unique, 32-bit; no value binding, not an expression.</td></tr>
+<tr><td>Match exhaustiveness</td><td><span class="st part">Partial</span></td><td>trivially &ldquo;exhaustive&rdquo; because <code>_</code> is mandatory and must be last; there is no enum to check against.</td></tr>
+<tr><td>Global initialisers</td><td><span class="st part">Partial</span></td><td><code>X static u32 = 5</code> &rarr; <code>.word</code>; <code>static [4 u32] = 5</code> &rarr; &ldquo;array statics cannot have an initializer&rdquo;; structs likewise; <code>P static ptr u32 = @X</code> &rarr; &ldquo;a static's value must be an int, found addr&rdquo; (but <code>= const { @X + 4 }</code> works for 4-byte statics).</td></tr>
+<tr><td>String / byte-array literals as data</td><td><span class="st miss">Missing</span></td><td><code>static [8 u8] = "hello"</code> rejected; strings exist only at compile time (<code>s.$len</code>, asm arguments).</td></tr>
+<tr><td><code>sizeof</code> / <code>alignof</code></td><td><span class="st ok">Implemented</span></td><td><code>Struct.$size</code>, <code>.$align</code>, <code>Union.$size</code>, field <code>.$size/.$offset/.$len</code>, <code>buf.$size</code> and <code>arr.$len</code> on statics, <code>u8.$size</code> and the other builtin storage types; no <code>alignof</code> of a static.</td></tr>
+<tr><td>Function pointers / indirect calls</td><td><span class="st ok">Working</span></td><td><code>fn(A) R</code> types, <code>p(a)</code>, <code>T[i](a)</code>, fn pointers as parameters, results, statics, array elements and <code>let</code>s (7.2.1). Not: <code>as fn(..)</code> casts, calling a field of a struct, comparing signatures structurally beyond their text.</td></tr>
+<tr><td>Multi-dimensional arrays</td><td><span class="st miss">Missing</span></td><td><code>[4 [4 u32]]</code> &rarr; &ldquo;expected <code>]</code>, found <code>[</code>&rdquo;-style syntax error; workaround: a struct containing the inner array, in a static array.</td></tr>
+<tr><td>Arrays of pointers</td><td><span class="st ok">Working</span></td><td><code>G static [4 ptr u32]</code>; <code>G[1][2]</code>, <code>G[i][i] = 3</code> compile (supported since the commit <em>arrays of pointers</em>). <code>os/os.oak</code>&rsquo;s <code>PROC_DIR static [1024 ptr ProcessControlBlock]</code> now compiles. <code>[4 ptr ptr u32]</code> parses; only one pointer level is tracked.</td></tr>
+<tr><td>Indexing a pointer <em>local</em>, parameter, <em>field</em> or array-of-pointers element</td><td><span class="st ok">Working</span></td><td><code>let p = G; p[1]</code>, <code>X.p[1] = 3</code>, <code>f fn(p: ptr u32) u32 { return p[1] }</code> compile. An unknown local: &ldquo;<code>a</code> is a local that is not known to hold a pointer (<code>ptr T</code>), so it cannot be indexed&rdquo;. Call results cannot be indexed (<code>f()[1]</code>).</td></tr>
+<tr><td>Reading a constant element/field of a static in an expression</td><td><span class="st part">Partial</span></td><td><code>let y = G.a</code> and <code>let y = B[1]</code> work; <code>H = G.a</code>, <code>H = B[1]</code>, <code>G.a + 1</code>, <code>if G.a == 1</code>, <code>if B[1] == 1</code> fail with &ldquo;<code>G</code> is a static (use <code>@name</code>...)&rdquo; / &ldquo;indexing is only supported as an assignment target&rdquo;; run-time index <code>B[i]</code> works everywhere.</td></tr>
+<tr><td>Indexing a <code>ptr T</code> static</td><td><span class="st ok">Working</span></td><td><code>H = G[3]</code>, <code>G[2] = 5</code> with <code>G static ptr u32</code>; always a run-time address; a <em>constant</em> index is accepted (the older &ldquo;<code>let</code> read of a constant index on a ptr static&rdquo; limitation does not reproduce). <code>P[i].f</code> through a <code>ptr S</code> works.</td></tr>
+<tr><td>Field access through a pointer static</td><td><span class="st miss">Missing</span></td><td><code>G.a</code> with <code>G static ptr S</code> &rarr; &ldquo;<code>G</code> is a <code>ptr</code>, not a struct&rdquo;; needs <code>let p = G; p.a</code>.</td></tr>
+<tr><td>Pointer arithmetic (scaled)</td><td><span class="st ok">Working</span></td><td><code>ptr T + n</code>, <code>-</code>, <code>+=</code>; same-type difference with power-of-two <code>T</code>.</td></tr>
+<tr><td><code>deref</code> of nested pointers</td><td><span class="st part">Partial</span></td><td><code>deref deref G</code> compiles but the second load is <code>load32</code> even for <code>ptr ptr u8</code>; <code>deref (G)</code> &rarr; &ldquo;unknown function <code>deref</code>&rdquo;.</td></tr>
+<tr><td>Address of a local</td><td><span class="st miss">Missing</span></td><td><code>&amp;x</code> &rarr; &ldquo;<code>x</code> is not a static&rdquo;.</td></tr>
+<tr><td>Null pointer / null checks</td><td><span class="st part">Partial</span></td><td>no literal; <code>0</code> and <code>if p == 0</code> work.</td></tr>
+<tr><td>Compound assignment</td><td><span class="st ok">Working</span></td><td><code>+= -= |= &amp;= ^= *= &lt;&lt;= &gt;&gt;=</code> on locals, statics, elements, static fields, <code>deref</code> and pointer-local fields; <code>*=</code> only by a power of two; not on bit-fields; no <code>x++</code>.</td></tr>
+<tr><td>Enums</td><td><span class="st miss">Missing</span></td><td><code>E enum { }</code> &rarr; &ldquo;expected <code>fn</code>, <code>const</code>, <code>static</code>, <code>union</code>, <code>struct</code> or <code>asm</code>&rdquo;; use <code>const</code> lists (<code>STATUS_NEW const = 0</code>).</td></tr>
+<tr><td>Booleans</td><td><span class="st part">Partial</span></td><td>no type; comparisons give 0/1; any non-zero is true.</td></tr>
+<tr><td>Bit-fields (union)</td><td><span class="st ok">Working</span></td><td>read, write, constant folding, run-time RMW, in statics, arrays, structs and through pointers.</td></tr>
+<tr><td>Tagged / overlapping unions</td><td><span class="st miss">Missing</span></td><td><code>union(T)</code> is a bit-field newtype only.</td></tr>
+<tr><td>Static data in expressions across statements</td><td><span class="st ok">Working</span></td><td>always reloaded; no caching or register allocation.</td></tr>
+<tr><td>Run-time bounds / overflow checks</td><td><span class="st miss">Missing</span></td><td>none; constant indices only are checked at compile time.</td></tr>
+<tr><td>Inline assembly with access to locals</td><td><span class="st miss">Missing</span></td><td><code>let x = 1</code> then <code>asm { mov $d0, x }</code> &rarr; &ldquo;unknown name <code>x</code>&rdquo;.</td></tr>
+<tr><td>Interrupt/trap handlers</td><td><span class="st part">Partial</span></td><td>works through <code>nude</code> + asm helpers + vector table store; no <code>interrupt</code> attribute, automatic save/restore or <code>iret</code> emission.</td></tr>
+<tr><td>Nude fn callable from Oak</td><td><span class="st miss">By design</span></td><td><code>t()</code> &rarr; &ldquo;nude fn <code>t</code> cannot be called&rdquo;: a nude fn has no calling convention (DN-17).</td></tr>
+<tr><td>Modules / imports / visibility</td><td><span class="st miss">Missing</span></td><td>only implicit <code>core.oak</code>; one flat namespace.</td></tr>
+<tr><td>Compile-time function evaluation (const fn)</td><td><span class="st miss">Missing</span></td><td>a call in a constant context: &ldquo;a call is only supported in a fn body&rdquo;.</td></tr>
+<tr><td>64-bit integers, floating point</td><td><span class="st miss">Missing</span></td><td>machine word is 32 bits; compile-time ints are 128-bit only for folding.</td></tr>
+<tr><td>Generics, closures, traits, strings at run time</td><td><span class="st miss">Missing</span></td><td>out of scope of the current language.</td></tr>
+</table>
+
+<div class="note warn">
+<p><b>The sample programs.</b> With the current compiler <code>oakc os/os.oak</code> (with <code>core.oak</code>) compiles, and <code>os/shell.oak</code> uses <code>buf.$size</code>. These files may be uncommitted in the working copy and represent features in progress; the committed test <code>example_file</code> compiles an earlier revision of <code>os.oak</code>.</p>
+</div>
+
+<h2 id="ambig">10. Ambiguities resolved by this document</h2>
+<p>Where the implementation or its documentation left something open, this specification chose as follows. Each is observable behaviour that was not written down anywhere authoritative.</p>
+<ol>
+<li><b>Precedence.</b> Taken from the parser table, not the tree-sitter file (they agree). Bitwise operators bind tighter than comparisons; <code>==</code> is looser than <code>&lt;</code>.</li>
+<li><b>Where <code>const</code> values live.</b> A <code>const</code> is a compile-time value; its type annotation is a <em>kind</em>, not a storage type (<code>const int</code>, not <code>const u32</code>).</li>
+<li><b>Which operators are link-time.</b> Only <code>addr &plusmn; int</code> is folded by the compiler; everything else with an address is link-time inside <code>const { }</code>, run-time outside it, and an error in a <code>const</code> declaration.</li>
+<li><b>Evaluation order of assignment.</b> Right-hand side first, then target address, then store.</li>
+<li><b>Static reads are volatile.</b> Stated as a rule, since the implementation never caches.</li>
+<li><b>Unsigned semantics.</b> Run-time values are unsigned 32-bit words with wrapping arithmetic; the LSP documentation says &ldquo;there is no signed integer type&rdquo;.</li>
+<li><b>The calling convention.</b> The text in <code>docs/calling-convention.md</code> (frame pointer pushed by <code>call</code>) does not describe the compiler, which uses <code>$sp</code>-relative slots and never touches <code>$fp</code>; the compiler's comment is the authority and section 7.2 follows it.</li>
+</ol>
+
+<h2 id="decisions">11. Decisions needed</h2>
+<p>Each item is a place where the language is inconsistent, surprising, or silent, and where the author intends or should consider a change. <span class="ph d">DECISION NEEDED</span></p>
+<table>
+<tr><th style="width:5%">#</th><th style="width:26%">Topic</th><th>Current behaviour and the choice to make</th></tr>
+<tr><td>DN-1</td><td>Union field separators</td><td>Resolved: union fields may be separated by commas, newlines or <code>;</code> like struct fields; commas are optional and may be mixed with newlines (<code>a: 4, b: _</code>).</td></tr>
+<tr><td>DN-2</td><td>Newline after a binary operator</td><td>Resolved: a newline after a binary operator continues the expression in <code>oakc</code> as in tree-sitter; a newline before the operator still ends the statement.</td></tr>
+<tr><td>DN-3</td><td>Array element types</td><td><code>[n T]</code> allows a bare name or <code>ptr T</code> (a recent change) but not nested arrays; the element of <code>[n ptr ptr T]</code> is tracked only one pointer level. Allow any type (and then define multi-dimensional layout and pointer-to-array), or document the restriction as permanent.</td></tr>
+<tr><td>DN-4</td><td><code>deref</code> / <code>*</code></td><td>Resolved: <code>deref</code> is a reserved prefix operator (<code>deref p</code>, <code>deref (p as ptr u32)</code>, <code>deref deref p</code>); <code>*p</code> is rejected with a hint to use <code>deref p</code>; a fn cannot be named <code>deref</code>.</td></tr>
+<tr><td>DN-5</td><td>Contextual keywords</td><td>Resolved: <code>loop for while break continue return let match deref if else const as</code> are reserved; no lookahead heuristics, using one as a name is an error (2.3). tree-sitter reserves the same words.</td></tr>
+<tr><td>DN-6</td><td>Integer semantics</td><td>Resolved: compile-time ints are <b>unsigned 32-bit words</b>, exactly like run-time ones. <code>+ - * &lt;&lt;</code> and unary <code>-</code>/<code>~</code> wrap modulo 2<sup>32</sup> (<code>0 - 1</code> is <code>0xFFFFFFFF</code>, <code>0xFFFFFFFF + 1</code> is <code>0</code>); <code>&lt; &lt;= &gt; &gt;=</code>, <code>/</code>, <code>%</code> and <code>&gt;&gt;</code> are unsigned, so folded and run-time code agree. A literal above <code>0xFFFFFFFF</code> is an error (&ldquo;does not fit in 32 bits&rdquo;), as is a shift amount of 32 or more. A signed literal such as <code>-1</code> is sugar for <code>0xFFFFFFFF</code> and is accepted wherever a 32-bit word is; in a narrower place (a <code>u8</code> or <code>u16</code> initializer, a bit-field) it is an ordinary too-big value and is rejected (write <code>0xFF</code>). There are no wide intermediates: <code>$size</code> and layout math use the same words (a static or array of 4 GiB or more cannot be declared anyway). The offset in <code>@x +/- n</code> is read as signed, so <code>@x - 4</code> and <code>@x + 0xFFFFFFFC</code> agree.</td></tr>
+<tr><td>DN-7</td><td><code>match</code> scrutinee</td><td>Resolved: any expression is allowed as scrutinee, with constant patterns, ranges <code>a..b</code> / <code>a..=b</code> and the mandatory last <code>_</code> arm. Not done: value bindings and <code>match</code> as an expression.</td></tr>
+<tr><td>DN-8</td><td>Fn name as a value</td><td>Resolved with DN-17: a bare fn name is its address in every value position (<code>let a = handler</code>, arguments, <code>return</code>, <code>T[i] = handler</code>), exactly like <code>@handler</code>. Still not in a <code>const</code> (use <code>@handler</code>).</td></tr>
+<tr><td>DN-9</td><td>Pointer typing and casts</td><td>Partly resolved. There is a <code>null</code> literal: a compile-time <code>0</code> that is a <code>ptr opaque</code> and compares and assigns to any pointer; <code>p == 0</code> stays legal. A declaration, parameter or local named <code>null</code> shadows it. <code>ptr opaque</code> converts to <code>ptr T</code> freely. Assigning a <em>non-zero compile-time int</em> (<code>P = 0x1000</code>, <code>P = K</code> with <code>K const = 0x1000</code>) or a <code>u8/u16/u32</code> static (<code>P = X</code>) to a <code>ptr</code> place without a cast is a <b>warning</b> (&ldquo;an int is assigned to a pointer without a cast&rdquo;): it is printed to stderr and does not fail the build; <code>oakc --deny-warnings</code> turns warnings into a failure. Runtime values of unknown type (locals, call results, <code>usz</code>) are not checked. Open: making the warning an error, and unions such as <code>usz</code> as cast targets.</td></tr>
+<tr><td>DN-10</td><td>Pointer-difference and decay units</td><td>Resolved: a <em>difference</em> of two pointers, or of a pointer and an array name or <code>@x</code>, is always counted in <b>elements</b> of the typed side: <code>ptr T - ptr T</code>, <code>ptr T - ARRAY</code>, <code>ARRAY - ptr T</code> and <code>ptr T - @x</code> all divide by <code>sizeof(T)</code> (a power of two, since the ISA has no divide; otherwise an error suggesting a cast to <code>ptr u8</code>). Two typed sides must agree on <code>T</code> (an array name is typed by its element type). Only when neither side has an element type (<code>@x - @y</code>, <code>ptr opaque</code>) is the count in bytes; <code>(p as ptr u8) - @x</code> asks for bytes explicitly. Unchanged: <code>ptr T + n</code> scales by <code>sizeof(T)</code>, <code>@x + n</code> and <code>ARRAY + i</code> add bytes, and an array name in a constant value position is still an error.</td></tr>
+<tr><td>DN-11</td><td>Missing return / falling off <code>_entry</code></td><td>Resolved: a plain fn with a return type must <code>return</code> on every path, otherwise <code>not all paths of `f` return a value</code> is an error. The check is deliberately conservative (it flags only when the end of the body is clearly reachable): <code>return</code>, <code>break</code>, <code>continue</code> and a <code>loop</code> without <code>break</code> (or <code>while</code> with a literal non-zero condition) end a path; <code>if</code> needs both branches to; <code>match</code> needs every arm; <code>const if</code> follows the chosen branch; a <code>const for</code> is not judged; asm and asm functions that contain <code>ret</code>, <code>jump</code>, <code>iret</code>, <code>ctlw $cflags</code> (halt) or <code>report</code> are taken to never fall through, any other asm is taken to fall through; calls are never assumed to diverge. <code>_entry</code> without a return type: when its end can be reached (including through a <code>return</code>), the compiler appends <code>movimm32 $d0, 1; ctlw $cflags</code> (halt) and a self-<code>jump</code>, so it can never run into the next fn; an <code>_entry</code> that ends in <code>halt!</code>-style asm or an infinite <code>loop</code> gets nothing extra.</td></tr>
+<tr><td>DN-12</td><td>One expression, two phases</td><td><code>IMAGE_END! &gt;&gt; 12</code> is run-time code in a fn body, a hard error in a <code>const</code> declaration, and one assembler immediate inside <code>const { }</code>. Is automatic promotion desirable, or must the programmer always write <code>const { }</code> for link-time and a <code>let</code> for run-time?</td></tr>
+<tr><td>DN-13</td><td>Static/array properties</td><td>Resolved: <code>X.$size</code> and <code>X.$len</code> on statics, <code>u8/u16/u32/ptr.$size</code> on builtin types, and every other compile-time property now carry a <code>$</code> (<code>S.$size</code>, <code>E.f.$mask</code>, <code>"abc".$len</code>), so a field may be called <code>size</code>. Remaining question: <code>$</code> properties on a static's own fields and elements (<code>G.a.$size</code>) and on runtime values are errors; should <code>G.a.$size</code> work?</td></tr>
+<tr><td>DN-14</td><td>Implicit page alignment</td><td>Resolved by keeping the rule and adding nothing new: the explicit form <code>NAME static align(4096) [n T]</code> already exists, and a static whose total size is a multiple of 4096 is still implicitly 4096-aligned, now a documented part of the language (see 7.1) because page tables (<code>ctlw $cdir</code> needs a page-aligned directory) rely on it. A static of any other size is aligned to its element, raised by <code>align(N)</code>. <code>os/*.oak</code> relies on it for <code>PAGE_DIR_TABLE</code>, <code>KERNEL_STACK</code> and <code>PROC_DIR</code> (4096 bytes each), and incidentally <code>buf</code>/<code>line</code> in <code>shell.oak</code> (8192 bytes each).</td></tr>
+<tr><td>DN-15</td><td>Resource limits</td><td>Resolved: besides the depth limit (64) and the per-loop limit (a single <code>const for</code> is at most 4096 iterations), the <b>total</b> of <code>const for</code> iterations unrolled in one fn, nested loops counted at every level, is limited to 65536 (<code>oakc::MAX_UNROLL_TOTAL</code>; override with the environment variable <code>OAKC_MAX_UNROLL</code>); exceeding it is the error &ldquo;too many unrolled iterations in `f`&rdquo;. Branching asm expansion is bounded by the depth limit only.</td></tr>
+<tr><td>DN-16</td><td>Run-time expression shape</td><td>Resolved: it was a code-generator limit, now removed. When the right operand of a run-time operation clobbers <code>$d2</code> (a nested operation or a call), the left operand is pushed on the stack and popped into <code>$d2</code> after the right is computed; expressions that already compiled generate the same code.</td></tr>
+<tr><td>DN-17</td><td>Call model</td><td>Resolved: fn pointer types <code>fn(A) R</code>, indirect calls with <code>callreg</code> (7.2.1); a void fn with parameters is callable as a statement; no callee-saved registers (every call clobbers <code>$d0</code>&ndash;<code>$d4</code>); <code>nude</code> fns stay uncallable (they need not <code>ret</code>) and <code>thin</code> fns take nothing (no frame to receive arguments). A call in an index expression is still rejected.</td></tr>
+<tr><td>DN-18</td><td>Pointee tracking</td><td>Types of pointer locals are inferred at the <code>let</code> and are lost through <code>deref</code> and across reassignment, so <code>deref deref pp</code> on <code>ptr ptr u8</code> loads 32 bits. Consider declared local types (<code>let p: ptr T = ...</code>) instead of inference.</td></tr>
+<tr><td>DN-19</td><td><code>const</code> overload</td><td><code>const</code> introduces declarations, <code>const if</code>, <code>const for</code> and <code>const { }</code>. Consistent or confusing? (<code>const { }</code> is also the only way to write a link-time value.)</td></tr>
+<tr><td>DN-20</td><td>Bool and truthiness</td><td>No bool type; any non-zero word is true; <code>if 1</code> emits a run-time test. Add <code>bool</code> or keep C-style truthiness; prune constant conditions?</td></tr>
+<tr><td>DN-21</td><td>Lexical alignment</td><td>Identifiers are Unicode in the compiler and ASCII in tree-sitter; string escapes differ; <code>///</code> is a plain comment but treated as documentation by the language server. Define the identifier alphabet and doc-comment rule.</td></tr>
+<tr><td>DN-22</td><td>Compound assignment and operators</td><td>Resolved: <code>+= -= |= &amp;= ^= *= &lt;&lt;= &gt;&gt;=</code> exist on every place but bit-fields. Remaining: a unary run-time minus, a bit-field form (<code>field op= v</code>), and general <code>*=</code>/<code>/=</code> (the ISA has no multiply or divide).</td></tr>
+<tr><td>DN-23</td><td>Struct values</td><td>Resolved: structs are values in locals, assignment, parameters and results (7.11), passed by address of a caller-owned copy with a hidden result pointer. Remaining: field access through a <code>ptr</code> static or an expression, struct equality, <code>f().x</code>, arrays of structs as locals, and a check that <code>&amp;c</code> does not outlive the fn.</td></tr>
+<tr><td>DN-24</td><td>Constant-place reads</td><td>Resolved: every static place read is run-time in any expression position. Remaining: such a read is not allowed in <code>const { }</code> even when the static has an initialiser (a static&rsquo;s value is not a compile-time value).</td></tr>
+</table>
+
+<footer>
+<p>Generated from the source tree; this document is a snapshot. The reference implementation is authoritative for anything marked IMPL-ONLY. Sources: <code>ash-asm/src/lang/{lexer,ast,parser}.rs</code>, <code>oakc/src/{lib,tests,main}.rs</code>, <code>tree-sitter-oak/grammar.js</code>, <code>oak-lsp/src/docs.rs</code>, <code>ash-asm/src/assembler.rs</code>, <code>docs/binary.md</code>, <code>os/*.oak</code>.</p>
+</footer>
+
+</main>
+</div>
+</body>
+</html>

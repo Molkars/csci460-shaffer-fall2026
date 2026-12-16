@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ash debugger</title>
+<style>
+ body{font:13px/1.35 ui-monospace,Menlo,Consolas,monospace;background:#16181d;color:#d8dae0;margin:0}
+ header{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#1f2229;border-bottom:1px solid #333}
+ button,input{font:inherit;background:#2b2f38;color:inherit;border:1px solid #444;padding:3px 9px;border-radius:3px}
+ button{cursor:pointer} button:hover{background:#3a404c} button.on{background:#3d5a99}
+ input{width:9em}
+ #status{margin-left:auto;padding:2px 8px;border-radius:3px;background:#2b2f38}
+ .error{background:#7a2530!important}.halted{background:#5b4a1a!important}.stopped{background:#1f5b3a!important}
+ main{display:grid;grid-template-columns:1fr 280px;gap:12px;padding:12px}
+ section{background:#1c1f26;border:1px solid #333;border-radius:4px;padding:8px;overflow:auto}
+ h3{margin:0 0 6px;font-size:12px;color:#8a92a6;text-transform:uppercase}
+ .line{white-space:pre;padding:0 4px;cursor:pointer}.line:hover{background:#262a33}
+ .pc{background:#3d5a99;color:#fff}.bad{color:#d98}.stop::before{content:"\25cf ";color:#e55}
+ .stop.off::before{content:"\25cb ";color:#e55}
+ .line:not(.stop)::before{content:"  "}
+ td,th{padding:1px 10px 1px 0;text-align:left;white-space:pre}
+ .dim{color:#7c8294} .tab{display:none}.tab.show{display:block}
+ .gut{cursor:pointer;display:inline-block;width:2ch;color:#e55}.gut:hover{background:#444}
+ .nocode{color:#6a6f7e}.sel{outline:1px solid #8ab}
+ #oak .line{cursor:default}#oakbox{max-height:340px;overflow:auto}#codebox{max-height:340px;overflow:auto}
+ .row2{display:flex;gap:12px}.row2>section{flex:1;min-width:0}
+ #stops div,#watches div{margin:2px 0;white-space:nowrap} #stops .x,#watches .x{cursor:pointer;color:#e99}
+ #stops input.c{width:8em} #stops input.n{width:3em}
+</style></head><body>
+<header>
+ <button id="t0" class="on">Debugger</button><button id="t1">Page view</button>
+ <span style="width:12px"></span>
+ <button id="step">Step (s)</button><button id="stepl">Step line (l)</button><button id="cont">Continue (c)</button><button id="follow">Follow PC</button>
+ <span id="status">...</span>
+</header>
+<div id="debug" class="tab show"><main>
+ <div>
+  <div class="row2">
+  <section><h3>Disassembly <span class="dim">(click gutter: breakpoint; click line: show source)</span></h3><div id="codebox"><div id="code"></div></div></section>
+  <section id="oak" style="display:none"><h3>Oak <select id="file"></select> <span class="dim">(gutter: breakpoint; text: show disassembly)</span></h3><div id="oakbox"><div id="src"></div></div></section>
+  </div>
+  <section style="margin-top:12px"><h3>Memory (physical) <span id="paging" class="dim"></span></h3>
+   <div style="margin-bottom:6px">goto <input id="mem" value="0"> <button id="go">Go</button>
+   <button id="up">&uarr;</button><button id="down">&darr;</button></div>
+   <div id="memory"></div></section>
+ </div>
+ <div>
+  <section><h3>Registers</h3><table id="regs"></table></section>
+  <section style="margin-top:12px"><h3>Control</h3><table id="ctl"></table><div id="flags" class="dim"></div></section>
+  <section style="margin-top:12px"><h3>Breakpoints</h3>
+   <input id="stopin" placeholder="hex addr"> <button id="addstop">Add/remove</button>
+   <div id="stops" style="margin-top:6px"></div>
+   <div class="dim">cond: REG op VALUE (e.g. D1 &gt;= 0x10); ignore = skip first N hits</div></section>
+  <section style="margin-top:12px"><h3>Watchpoints (physical)</h3>
+   <input id="watchin" placeholder="hex addr"> <select id="wsize"><option>1</option><option>2</option><option selected>4</option></select>
+   <button id="addwatch">Add</button>
+   <div id="watches" style="margin-top:6px"></div></section>
+  <section style="margin-top:12px"><h3>Last event</h3><div id="event" class="dim">-</div></section>
+ </div></main></div>
+<div id="pages" class="tab"><main style="grid-template-columns:1fr"><section>
+ <h3>Page directory walk <button id="refresh">Refresh</button></h3><div id="pinfo"></div>
+ <table id="ptable"></table></section></main></div>
+<script>
+const $=id=>document.getElementById(id);
+const hex=(n,w=8)=>'0x'+n.toString(16).padStart(w,'0');
+let followPc=true,mem=0,last=null,codeAt=null,curFile=null,srcCache={},selLine=null;
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const parse=s=>{s=s.trim().replace(/^0x/i,'');return s&&/^[0-9a-f_]+$/i.test(s)?parseInt(s.replace(/_/g,''),16):null};
+async function call(method,path,extra=''){
+  const r=await fetch(`/api/${path}?mem=${mem.toString(16)}&rows=16${codeAt===null?'':'&code='+codeAt.toString(16)}${extra}`,{method});
+  const j=await r.json(); if(j.error){alert(j.error);return} render(j); return j;
+}
+function render(s){
+  last=s;
+  const st=$('status');st.textContent=s.status.text;st.className=s.status.kind;
+  $('code').innerHTML=s.code.map(l=>`<div class="line ${l.pc?'pc':''} ${l.ok?'':'bad'} ${l.stop?'stop':''} ${l.stop&&!l.bp_enabled?'off':''}" data-a="${l.addr}" ${l.src?`data-f="${l.src.file}" data-l="${l.src.line}"`:''}><span class="gut"></span>${hex(l.addr)}  ${l.raw.map(w=>w.toString(16).padStart(4,'0')).join(' ').padEnd(14)} ${l.text}${l.src?`  <span class="dim">; ${l.src.file}:${l.src.line}</span>`:''}</div>`).join('');
+  document.querySelectorAll('#code .line').forEach(e=>{
+    e.querySelector('.gut').onclick=ev=>{ev.stopPropagation();call('POST','stop','&addr='+(+e.dataset.a).toString(16))};
+    e.onclick=()=>{if(e.dataset.f){followPc=false;selLine=[e.dataset.f,+e.dataset.l];showSource(e.dataset.f,true)}};});
+  const pcl=document.querySelector('#code .pc');if(pcl)pcl.scrollIntoView({block:'nearest'});
+  renderSource(s);
+  $('regs').innerHTML=s.registers.map(r=>`<tr><th>${r.name}</th><td>${hex(r.value)}</td><td class="dim">${r.value}</td></tr>`).join('');
+  $('ctl').innerHTML=s.control.map(r=>`<tr><th>${r.name}</th><td>${hex(r.value)}</td><td class="dim">${r.value}</td></tr>`).join('');
+  const f=s.flags;$('flags').textContent=`mode=${s.mode} carry=${+f.carry} cond=${+f.cond} halt=${+f.halt} int-disabled=${+f.interrupts_disabled} steps=${s.steps}`;
+  $('paging').textContent=s.paging?'(paging ON: addresses are physical, not translated)':'(paging off)';
+  $('memory').innerHTML=s.memory.rows.map(r=>`<div class="line">${hex(r.addr)}  ${r.bytes.map(b=>b===null?'--':b.toString(16).padStart(2,'0')).join(' ')}  |${r.ascii}|</div>`).join('');
+  $('stops').innerHTML=s.breakpoints.map(b=>{const L=b.line;const key=L?`line=${encodeURIComponent(L.file+':'+L.line)}`:`addr=${(b.addr).toString(16)}`;
+    const name=L?`${L.file}:${L.line}${L.requested!==L.line?` (asked ${L.requested})`:''} <span class="dim">@ ${L.addrs.map(a=>a.toString(16)).join(',')}</span>`:hex(b.addr);
+    return `<div data-k="${key}"><input type="checkbox" class="en" ${b.enabled?'checked':''}> ${name} hits=${b.hits} <input class="c" placeholder="cond" value="${(b.cond||'').replace(/"/g,'&quot;')}" title="REG op VALUE"> ign <input class="n" value="${b.ignore}"> <span class="x">&times;</span></div>`}).join('')||'<span class="dim">none</span>';
+  document.querySelectorAll('#stops div[data-k]').forEach(e=>{const k='&'+e.dataset.k;
+    const q=()=>`${k}&cond=${encodeURIComponent(e.querySelector('.c').value)}&ignore=${encodeURIComponent(e.querySelector('.n').value||0)}&enabled=${e.querySelector('.en').checked?1:0}`;
+    for(const c of ['.en','.c','.n'])e.querySelector(c).onchange=()=>call('POST','bp',q());
+    e.querySelector('.x').onclick=()=>call('POST','bp',k+'&remove=1')});
+  $('watches').innerHTML=s.watches.map(w=>`<div data-a="${w.addr}">${hex(w.addr)} [${w.size}] = ${w.value===null?'??':hex(w.value,w.size*2)} <span class="x">&times;</span></div>`).join('')||'<span class="dim">none</span>';
+  document.querySelectorAll('#watches div[data-a]').forEach(e=>e.querySelector('.x').onclick=()=>call('POST','watch','&remove=1&addr='+(+e.dataset.a).toString(16)));
+  $('event').textContent=[s.last_event,s.note].filter(x=>x).join(' | ')||'-';
+}
+async function showSource(file,scroll){
+  curFile=file;
+  if(!srcCache[file]){srcCache[file]=(await (await fetch('/api/source?file='+encodeURIComponent(file))).json()).lines}
+  renderSource(last,scroll);
+}
+function renderSource(s,scroll){
+  if(!s||!s.source){return}
+  $('oak').style.display='';
+  const sel=$('file');
+  if(sel.options.length!==s.source.files.length){sel.innerHTML=s.source.files.map(f=>`<option>${f}</option>`).join('');sel.onchange=()=>{followPc=false;showSource(sel.value,true)}}
+  const pc=s.source.pc;
+  if(!curFile||(followPc&&pc&&pc.file!==curFile)){curFile=pc?pc.file:s.source.files[0];}
+  sel.value=curFile;
+  const lines=srcCache[curFile];
+  if(!lines){showSource(curFile,true);return}
+  const bps={};for(const b of s.breakpoints)if(b.line&&b.line.file===curFile)bps[b.line.line]=b.enabled;
+  $('src').innerHTML=lines.map(l=>{const bp=bps[l.n];const isPc=pc&&pc.file===curFile&&pc.line===l.n;
+    const isSel=selLine&&selLine[0]===curFile&&selLine[1]===l.n;
+    return `<div class="line ${isPc?'pc':''} ${l.code?'':'nocode'} ${bp!==undefined?'stop':''} ${bp===false?'off':''} ${isSel?'sel':''}" data-n="${l.n}" data-code="${l.code?1:0}" ${l.addrs.length?`data-a="${l.addrs[0]}"`:''} title="${l.code?'':'no code on this line: a breakpoint snaps to the next line with code'}"><span class="gut"></span>${String(l.n).padStart(4)}  ${esc(l.text)}</div>`}).join('');
+  document.querySelectorAll('#src .line').forEach(e=>{
+    e.querySelector('.gut').onclick=ev=>{ev.stopPropagation();call('POST','bp','&toggle=1&line='+encodeURIComponent(curFile+':'+e.dataset.n))};
+    e.onclick=()=>{if(e.dataset.a){codeAt=+e.dataset.a;selLine=[curFile,+e.dataset.n];call('GET','state')}else{$('event').textContent=`line ${e.dataset.n} has no code`}}});
+  const t=scroll&&document.querySelector('#src .sel')||(followPc||scroll?document.querySelector('#src .pc'):null);
+  if(t)t.scrollIntoView({block:'center'});
+}
+async function pages(){
+  const p=await (await fetch('/api/pages')).json();
+  $('pinfo').textContent=p.enabled?`CDIR=${hex(p.cdir)} CPR=${p.cpr}  ${p.total_ranges} range(s)${p.truncated?' (truncated)':''}`+(p.errors.length?'  errors: '+p.errors.join('; '):''):'Paging is off (CPR=0): virtual addresses are physical.';
+  $('ptable').innerHTML=p.enabled?'<tr><th>virtual</th><th>physical</th><th>pages</th><th>flags</th></tr>'+p.ranges.map(r=>`<tr><td>${hex(r.vstart)}-${hex(r.vend-1)}</td><td>${hex(r.pstart)}-${hex(r.pstart+r.vend-r.vstart-1)}${r.identity?'  (identity)':''}</td><td>${r.pages}</td><td>P ${r.writable?'W':'-'} ${r.user?'U':'-'}</td></tr>`).join(''):'';
+}
+function tab(n){$('debug').classList.toggle('show',n==0);$('pages').classList.toggle('show',n==1);$('t0').classList.toggle('on',n==0);$('t1').classList.toggle('on',n==1);if(n==1)pages()}
+$('t0').onclick=()=>tab(0);$('t1').onclick=()=>tab(1);$('refresh').onclick=pages;
+const act=(p)=>{codeAt=null;followPc=true;selLine=null;return call('POST',p)};
+$('follow').onclick=()=>{codeAt=null;followPc=true;selLine=null;call('GET','state')};
+$('stepl').onclick=()=>act('stepline').then(()=>$('pages').classList.contains('show')&&pages());
+$('step').onclick=()=>act('step').then(()=>$('pages').classList.contains('show')&&pages());
+$('cont').onclick=()=>act('continue').then(()=>$('pages').classList.contains('show')&&pages());
+$('go').onclick=()=>{const v=parse($('mem').value);if(v!==null){mem=v;call('GET','state')}};
+$('up').onclick=()=>{mem=Math.max(0,mem-256);$('mem').value=mem.toString(16);call('GET','state')};
+$('down').onclick=()=>{mem+=256;$('mem').value=mem.toString(16);call('GET','state')};
+$('addstop').onclick=()=>{const v=parse($('stopin').value);if(v!==null){call('POST','stop','&addr='+v.toString(16));$('stopin').value=''}};
+$('addwatch').onclick=()=>{const v=parse($('watchin').value);if(v!==null){call('POST','watch','&addr='+v.toString(16)+'&size='+$('wsize').value);$('watchin').value=''}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'){if(e.key==="Enter"){if(e.target.id==='mem')$('go').click();else if(e.target.id==='stopin')$('addstop').click();else if(e.target.id==='watchin')$('addwatch').click();else e.target.onchange&&e.target.onchange()}return}
+ if(e.key==='s')$('step').click();else if(e.key==='l')$('stepl').click();else if(e.key==='c')$('cont').click();else if(e.key==='Tab'){e.preventDefault();tab($('pages').classList.contains('show')?0:1)}});
+call('GET','state');
+</script></body></html>

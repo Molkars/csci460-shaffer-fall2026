@@ -1,0 +1,9 @@
+MSG static [2 u8]
+_entry fn {
+  MSG[0] = 66
+  const for i < 3 {
+    sys_write!(1, @MSG, 1)
+    sys_yield!
+  }
+  sys_exit!
+}

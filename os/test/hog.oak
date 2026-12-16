@@ -1,0 +1,9 @@
+/// never yields: burns cycles, then writes `H`
+MSG static [1 u8]
+_entry fn {
+  MSG[0] = 72
+  for i < 20000 {
+  }
+  sys_write!(1, @MSG, 1)
+  sys_exit!
+}

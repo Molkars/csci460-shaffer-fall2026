@@ -1,0 +1,10 @@
+MSG static [2 u8]
+_entry fn {
+  MSG[0] = 67
+  sys_write!(1, @MSG, 1)
+  sys_yield!
+  // unmapped: kills this process only
+  deref (0x50000000 as ptr u32) = 1
+  sys_write!(1, @MSG, 1)
+  sys_exit!
+}

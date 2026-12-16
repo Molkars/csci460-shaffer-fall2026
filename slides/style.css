@@ -1,0 +1,286 @@
+/* Ash deck: plain paper, one accent, hairlines. The burned forest is full
+   strength on the title, half strength on section dividers, a ghost elsewhere. */
+
+:root {
+  --ink: #1d1f21;
+  --muted: #5f6368;
+  --rule: #d4d4cf;
+  --paper: #fbfbf9;
+  --accent: #44594e; /* deep green-grey */
+  --slidev-code-font-size: 13px;
+  --slidev-code-line-height: 1.55;
+}
+
+.slidev-layout {
+  color: var(--ink);
+  font-size: 1.15rem;
+  line-height: 1.6;
+  background:
+    linear-gradient(rgba(251, 251, 249, 0.94), rgba(251, 251, 249, 0.94)),
+    url('/bg.jpg') center / cover;
+}
+
+/* titles: medium weight, a short accent rule underneath */
+.slidev-layout h1 {
+  font-weight: 600;
+  font-size: 2rem;
+  letter-spacing: -0.01em;
+  margin-bottom: 1.4rem;
+}
+.slidev-layout:not(.cover):not(.section):not(.center) h1::after {
+  content: '';
+  display: block;
+  width: 2.5rem;
+  height: 3px;
+  margin-top: 0.6rem;
+  background: var(--accent);
+}
+
+.slidev-layout strong { font-weight: 600; }
+.slidev-layout li { margin: 0.25rem 0; }
+.slidev-layout ul li::marker { color: var(--accent); }
+.slidev-layout ol li::marker { color: var(--accent); font-weight: 600; }
+
+/* small label above a block: <div class="label">...</div> */
+.label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 0.4rem;
+}
+
+/* cards: hairline box on solid paper */
+.card {
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--ink);
+  background: var(--paper);
+  padding: 0.7rem 0.9rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.card b { display: block; font-size: 0.9rem; margin-bottom: 0.2rem; }
+/* links: ink text, accent underline, a small arrow on card titles */
+.slidev-layout a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+  border: none;
+}
+.card b a::after { content: ' \2197\FE0E'; font-family: 'IBM Plex Sans', sans-serif; color: var(--accent); font-weight: 400; font-size: 0.8em; }
+
+/* a project logo in a card's top-right corner */
+.card .icon { float: right; width: 2.4rem; height: 2.4rem; object-fit: contain; margin: 0 0 0.3rem 0.6rem; border-radius: 3px; }
+.todo { color: #b42318; font-style: italic; }
+
+/* code and tables sit on solid paper so the trunks never show through */
+.slidev-layout pre,
+.slidev-code {
+  background: #f4f4f1 !important;
+  border: 1px solid var(--rule);
+  border-radius: 2px !important;
+}
+.slidev-layout :not(pre) > code {
+  background: #ecece8;
+  border-radius: 2px;
+  padding: 0.05em 0.3em;
+  font-size: 0.88em;
+}
+.slidev-layout table {
+  background: var(--paper);
+  font-size: 0.85rem;
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+}
+.slidev-layout th { font-weight: 600; border-bottom: 1px solid var(--ink); }
+.slidev-layout td, .slidev-layout th { padding: 0.35rem 0.8rem; }
+.slidev-layout tr { border-bottom: 1px solid var(--rule); }
+.slidev-layout tr:last-child { border-bottom: none; }
+
+.slidev-layout blockquote {
+  border-left: 3px solid var(--accent);
+  background: var(--paper);
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* a caption under the content */
+.takeaway {
+  margin-top: 1.2rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+}
+
+/* section dividers: the forest at half strength, left-aligned title */
+.slidev-layout.section {
+  background:
+    linear-gradient(90deg, rgba(251, 251, 249, 0.92) 35%, rgba(251, 251, 249, 0.55)),
+    url('/bg.jpg') center / cover;
+  padding-left: 5rem;
+}
+.slidev-layout.section > div { text-align: left; }
+.slidev-layout.section h1 { font-size: 3.2rem; margin-bottom: 0.4rem; }
+.slidev-layout.section h1::before {
+  content: '';
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin-bottom: 1rem;
+  background: var(--accent);
+}
+.slidev-layout.section p { color: var(--ink); font-size: 1.2rem; opacity: 0.75; }
+
+/* title and closing slides */
+.slidev-layout.cover h1 { font-size: 4.5rem; font-weight: 600; letter-spacing: -0.02em; }
+.slidev-layout.cover .subtitle { font-size: 1.3rem; }
+.slidev-layout.cover .byline { font-size: 0.95rem; letter-spacing: 0.04em; }
+.slidev-layout.cover { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.7); }
+/* darken the photo behind the text: a soft band through the middle */
+.slidev-layout.cover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 48%, rgba(10, 12, 14, 0.72), rgba(10, 12, 14, 0.25) 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+.slidev-layout.cover { isolation: isolate; }
+
+/* smaller code for long listings: put class: code-sm (or code-md) on the slide */
+.code-md { --slidev-code-font-size: 12.5px; --slidev-code-line-height: 1.4; }
+.code-sm { --slidev-code-font-size: 11.5px; --slidev-code-line-height: 1.32; }
+
+/* goals checklist: each mark pops into its empty box on a click */
+.goals { display: flex; flex-direction: column; gap: 0.7rem; margin-top: 0.4rem; }
+.goal { display: flex; align-items: center; gap: 0.8rem; font-size: 1.15rem; }
+.goal .note { font-size: 0.75rem; color: var(--muted); font-style: italic; }
+.goal::before {
+  /* the empty box the mark lands in */
+  content: '';
+  position: absolute;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1.5px solid var(--rule);
+  border-radius: 50%;
+}
+.mark {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s;
+}
+.mark.yes { background: #2f7d4f; }
+.mark.part { background: #b07d1a; }
+.mark.no { background: #b42318; }
+.mark.skip { background: #9aa0a6; }
+.mark.slidev-vclick-hidden { transform: scale(0.2) rotate(-30deg); }
+
+/* nested bullets: indented, smaller, a muted dash */
+.slidev-layout li > ul { margin: 0.1rem 0 0.3rem 1.4rem; padding-left: 0; }
+.slidev-layout li > ul > li {
+  list-style: none;
+  position: relative;
+  font-size: 0.92em;
+  color: #3c4043;
+  margin: 0.1rem 0;
+}
+.slidev-layout li > ul > li::before {
+  content: '–';
+  position: absolute;
+  left: -1.1rem;
+  color: var(--muted);
+}
+.goal .note { transition: opacity 0.3s 0.15s, transform 0.3s 0.15s; }
+.goal .note.slidev-vclick-hidden { transform: translateX(-0.4rem); }
+
+
+
+/* Implementation: a left-to-right graph */
+.flow { display: flex; align-items: center; justify-content: center; gap: 0; margin-top: 4.5rem; }
+.flow .col { display: flex; flex-direction: column; gap: 0.8rem; }
+.flow .node {
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--ink);
+  background: var(--paper);
+  padding: 0.7rem 1rem;
+  min-width: 8.5rem;
+  text-align: center;
+  flex: none;
+  white-space: nowrap;
+}
+.flow .node b { display: block; font-size: 1.15rem; font-weight: 600; }
+.flow .node b code { font-size: 1.05rem; background: none; padding: 0; }
+.flow .node span { display: block; font-size: 0.75rem; color: var(--muted); }
+.flow .edge {
+  position: relative;
+  width: 4.6rem;
+  flex: none;
+  height: 1.5px;
+  margin: 0 0.5rem;
+  background: var(--accent);
+}
+.flow .edge::after {
+  /* a chevron head that stops short of the next box */
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-top: 1.5px solid var(--accent);
+  border-right: 1.5px solid var(--accent);
+  transform: translate(0, -50%) rotate(45deg);
+}
+.flow .edge.from-join { margin-left: 0; }
+.flow .edge span {
+  position: absolute;
+  bottom: 0.45rem;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+/* a bracket that gathers the two stacked boxes into one arrow */
+.flow .join { position: relative; align-self: stretch; flex: none; width: 1rem; margin-left: 0.5rem; }
+.flow .join::before {
+  content: '';
+  position: absolute;
+  inset: calc(25% - 0.2rem) 0 calc(25% - 0.2rem) 0;
+  border: 1.5px solid var(--accent);
+  border-left: none;
+  border-radius: 0 4px 4px 0;
+}
+
+/* Magic Move blocks: same code size as ordinary code blocks */
+.slidev-code-magic-move .slidev-code,
+.slidev-code-magic-move .shiki-magic-move-container {
+  font-size: var(--slidev-code-font-size) !important;
+  line-height: var(--slidev-code-line-height) !important;
+}
+
+/* tables that should not wrap their short cells */
+.slidev-layout td { white-space: nowrap; }
+
+/* Syntax slide: on the first step, light up only `NAME kind` of each declaration */
+.name-only .slidev-code .line.highlighted > span:nth-child(n+3) { opacity: 0.3; transition: opacity 0.3s; }
+.name-only .slidev-code .line.highlighted > span:nth-child(-n+2) { font-weight: 600; }
+/* bullets: hide the marker until the point appears */
+.slidev-layout li:has(> .slidev-vclick-hidden)::marker { color: transparent; }
+
+/* Ash at a glance: compact register tables */
+.regfig table { font-size: 0.78rem; margin: 0; }
+.regfig td, .regfig th { padding: 0.18rem 0.45rem; }
+.regfig td:last-child { color: var(--muted); }

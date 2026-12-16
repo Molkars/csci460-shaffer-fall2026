@@ -1,0 +1,13 @@
+[package]
+name = "ash-emulator"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ash-asm.workspace = true
+ash-util.workspace = true
+byteorder = "1.5.1"
+thiserror.workspace = true
+tiny_http.workspace = true
+serde_json.workspace = true
+libc = "0.2"

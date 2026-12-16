@@ -1,0 +1,5 @@
+boot fn {
+  create_proc(@A)
+  create_proc(@B)
+  create_proc(@C)
+}

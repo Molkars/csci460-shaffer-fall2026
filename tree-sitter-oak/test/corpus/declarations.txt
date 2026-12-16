@@ -1,0 +1,1247 @@
+================================================================================
+const declarations
+================================================================================
+
+PAGE_SIZE const = 0x1000
+KERNEL const int = 4 * PAGE_SIZE
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_declaration
+    name: (identifier)
+    value: (integer))
+  (const_declaration
+    name: (identifier)
+    type: (type)
+    value: (binary_expression
+      left: (integer)
+      right: (identifier))))
+
+================================================================================
+static declarations
+================================================================================
+
+MEMSIZE static u32
+COUNTER static u32 = 0
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (static_declaration
+    name: (identifier)
+    type: (type))
+  (static_declaration
+    name: (identifier)
+    type: (type)
+    value: (integer)))
+
+================================================================================
+fn with inline asm and macros
+================================================================================
+
+_entry fn "nude" {
+  asm {
+    $fp = KERNEL_STACK + PAGE_SIZE
+    mov $d1, @MEMSIZE
+  }
+  debug!
+  halt!(0)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    modifier: (string
+      (string_content))
+    body: (block
+      (inline_asm
+        (asm_block
+          (assignment
+            left: (register)
+            right: (binary_expression
+              left: (identifier)
+              right: (identifier)))
+          (instruction
+            mnemonic: (identifier)
+            operand: (register)
+            operand: (address_of
+              name: (identifier)))))
+      (macro_call
+        name: (identifier))
+      (macro_call
+        name: (identifier)
+        (arguments
+          (integer))))))
+
+================================================================================
+asm declarations with conditions
+================================================================================
+
+print asm(v: any) {
+  const if v: int { mov $d0, v; syscall } else if v: str { debug } else { report v "bad\n" }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (asm_declaration
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        name: (identifier)
+        type: (type)))
+    body: (asm_block
+      (if_statement
+        condition: (type_test
+          value: (identifier)
+          type: (type))
+        consequence: (asm_block
+          (instruction
+            mnemonic: (identifier)
+            operand: (register)
+            operand: (identifier))
+          (instruction
+            mnemonic: (identifier)))
+        alternative: (else_clause
+          (if_statement
+            condition: (type_test
+              value: (identifier)
+              type: (type))
+            consequence: (asm_block
+              (instruction
+                mnemonic: (identifier)))
+            alternative: (else_clause
+              (asm_block
+                (report_statement
+                  argument: (identifier)
+                  argument: (string
+                    (string_content)
+                    (escape_sequence)))))))))))
+
+================================================================================
+comments, bare macro args, memory operands
+================================================================================
+
+// line
+x asm {
+  /* block */
+  foo! a, b
+  load $d0, [$d1] // trailing
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (asm_declaration
+    name: (identifier)
+    body: (asm_block
+      (comment)
+      (macro_call
+        name: (identifier)
+        argument: (identifier)
+        argument: (identifier))
+      (instruction
+        mnemonic: (identifier)
+        operand: (register)
+        operand: (memory
+          (register)))
+      (comment))))
+
+================================================================================
+union declarations
+================================================================================
+
+Entry union(u32) {
+  base: 20
+  padding: _
+  perms: 2; present: 1
+}
+Handle union(u16)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (union_declaration
+    name: (identifier)
+    type: (type)
+    body: (union_body
+      (union_field
+        name: (identifier)
+        width: (integer))
+      (union_field
+        name: (identifier)
+        width: (identifier))
+      (union_field
+        name: (identifier)
+        width: (integer))
+      (union_field
+        name: (identifier)
+        width: (integer))))
+  (union_declaration
+    name: (identifier)
+    type: (type)))
+
+================================================================================
+struct declarations
+================================================================================
+
+Pcb struct {
+  pid: u32,
+  sp: usz,
+  regs: [4 u32],
+}
+Pair struct { a: u8, b: u16 }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    name: (identifier)
+    body: (struct_body
+      (struct_field
+        name: (identifier)
+        type: (type))
+      (struct_field
+        name: (identifier)
+        type: (type))
+      (struct_field
+        name: (identifier)
+        type: (type
+          length: (integer)))))
+  (struct_declaration
+    name: (identifier)
+    body: (struct_body
+      (struct_field
+        name: (identifier)
+        type: (type))
+      (struct_field
+        name: (identifier)
+        type: (type)))))
+
+================================================================================
+array types
+================================================================================
+
+BUF_LEN const = 16
+Buf static [BUF_LEN u8]
+A static [4 u32]
+f asm(x: [2 u8]) { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_declaration
+    name: (identifier)
+    value: (integer))
+  (static_declaration
+    name: (identifier)
+    type: (type
+      length: (identifier)))
+  (static_declaration
+    name: (identifier)
+    type: (type
+      length: (integer)))
+  (asm_declaration
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        name: (identifier)
+        type: (type
+          length: (integer))))
+    body: (asm_block)))
+
+================================================================================
+struct literals and indexed stores
+================================================================================
+
+f fn {
+  T[0] = {: Entry
+    .base = @U,
+    .present = 1
+  }
+  T[1] = {:Entry, .present = 1,}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (assignment
+        left: (index_expression
+          value: (identifier)
+          index: (integer))
+        right: (struct_literal
+          type: (identifier)
+          field: (field_initializer
+            name: (identifier)
+            value: (address_of
+              name: (identifier)))
+          field: (field_initializer
+            name: (identifier)
+            value: (integer))))
+      (assignment
+        left: (index_expression
+          value: (identifier)
+          index: (integer))
+        right: (struct_literal
+          type: (identifier)
+          field: (field_initializer
+            name: (identifier)
+            value: (integer)))))))
+
+================================================================================
+pointer types
+================================================================================
+
+S struct {
+  next: ptr S,
+  raw: ptr opaque,
+  pp: ptr ptr u8,
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    name: (identifier)
+    body: (struct_body
+      (struct_field
+        name: (identifier)
+        type: (type
+          (pointer_keyword)
+          pointee: (type)))
+      (struct_field
+        name: (identifier)
+        type: (type
+          (pointer_keyword)
+          pointee: (type)))
+      (struct_field
+        name: (identifier)
+        type: (type
+          (pointer_keyword)
+          pointee: (type
+            (pointer_keyword)
+            pointee: (type)))))))
+
+================================================================================
+array of pointers
+================================================================================
+
+D static [8 ptr S]
+S struct {
+  qs: [4 ptr u8],
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (static_declaration
+    (identifier)
+    (type
+      (integer)
+      (pointer_keyword)
+      (type)))
+  (struct_declaration
+    (identifier)
+    (struct_body
+      (struct_field
+        (identifier)
+        (type
+          (integer)
+          (pointer_keyword)
+          (type))))))
+
+================================================================================
+sized struct
+================================================================================
+
+Pcb struct(512) {
+  pid: u32
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    (identifier)
+    (integer)
+    (struct_body
+      (struct_field
+        (identifier)
+        (type)))))
+
+================================================================================
+reference expression
+================================================================================
+
+f fn {
+  P = &S.context
+  Q = &T[1].a & 3
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    (identifier)
+    (block
+      (assignment
+        (identifier)
+        (reference
+          (field_expression
+            (identifier)
+            (identifier))))
+      (assignment
+        (identifier)
+        (binary_expression
+          (reference
+            (field_expression
+              (index_expression
+                (identifier)
+                (integer))
+              (identifier)))
+          (integer))))))
+
+================================================================================
+loop, for and break
+================================================================================
+
+_entry fn {
+  loop {
+    for i < 32 {
+      TABLE[i] = handler
+      debug!
+    }
+    break
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (loop_statement
+        body: (block
+          (for_statement
+            variable: (identifier)
+            bound: (integer)
+            body: (block
+              (assignment
+                left: (index_expression
+                  value: (identifier)
+                  index: (identifier))
+                right: (identifier))
+              (macro_call
+                name: (identifier))))
+          (break_statement))))))
+
+================================================================================
+match with an asm scrutinee
+================================================================================
+
+trap fn "thin" {
+  match (asm { ctlr $cr }) {
+    0  => page_fault_handler()
+    16 => syscall_handler!
+    X + 1 => { a!; b! }
+    _  => {
+      debug!
+      halt!
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    modifier: (string
+      (string_content))
+    body: (block
+      (match_statement
+        scrutinee: (parenthesized_expression
+          (asm_expression
+            (asm_block
+              (instruction
+                mnemonic: (identifier)
+                operand: (register)))))
+        (match_arm
+          pattern: (integer)
+          body: (expression_statement
+            (call_expression
+              function: (identifier)
+              arguments: (arguments))))
+        (match_arm
+          pattern: (integer)
+          body: (macro_call
+            name: (identifier)))
+        (match_arm
+          pattern: (binary_expression
+            left: (identifier)
+            right: (integer))
+          body: (block
+            (macro_call
+              name: (identifier))
+            (macro_call
+              name: (identifier))))
+        (match_arm
+          pattern: (default_pattern)
+          body: (block
+            (macro_call
+              name: (identifier))
+            (macro_call
+              name: (identifier))))))))
+
+================================================================================
+match inside loop, with break and nesting
+================================================================================
+
+f fn {
+  loop {
+    match (asm { nop }) {
+      1 => break
+      _ => match (asm { nop }) {
+        _ => h()
+      }
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (loop_statement
+        body: (block
+          (match_statement
+            scrutinee: (parenthesized_expression
+              (asm_expression
+                (asm_block
+                  (instruction
+                    mnemonic: (identifier)))))
+            (match_arm
+              pattern: (integer)
+              body: (break_statement))
+            (match_arm
+              pattern: (default_pattern)
+              body: (match_statement
+                scrutinee: (parenthesized_expression
+                  (asm_expression
+                    (asm_block
+                      (instruction
+                        mnemonic: (identifier)))))
+                (match_arm
+                  pattern: (default_pattern)
+                  body: (expression_statement
+                    (call_expression
+                      function: (identifier)
+                      arguments: (arguments))))))))))))
+
+================================================================================
+fn signature
+================================================================================
+
+add fn(a: u32, p: ptr u8) u32 "thin" {
+}
+bare fn(x) {
+}
+ret fn [4 u8] {
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        name: (identifier)
+        type: (type))
+      (parameter
+        name: (identifier)
+        type: (type
+          (pointer_keyword)
+          pointee: (type))))
+    return_type: (type)
+    modifier: (string
+      (string_content))
+    body: (block))
+  (fn_declaration
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        name: (identifier)))
+    body: (block))
+  (fn_declaration
+    name: (identifier)
+    return_type: (type
+      length: (integer))
+    body: (block)))
+
+================================================================================
+let and +=
+================================================================================
+
+f fn {
+  let pid = NEXT_PID
+  pid += 1
+  COUNTS[2] += 3
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (let_statement
+        name: (identifier)
+        value: (identifier))
+      (assignment
+        left: (identifier)
+        right: (integer))
+      (assignment
+        left: (index_expression
+          value: (identifier)
+          index: (integer))
+        right: (integer)))))
+
+================================================================================
+deref
+================================================================================
+
+f fn {
+  let x = deref P
+  deref p = deref q + 1
+  deref deref pp = 2 * x
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (let_statement
+        name: (identifier)
+        value: (deref_expression
+          operand: (identifier)))
+      (assignment
+        left: (deref_expression
+          operand: (identifier))
+        right: (binary_expression
+          left: (deref_expression
+            operand: (identifier))
+          right: (integer)))
+      (assignment
+        left: (deref_expression
+          operand: (deref_expression
+            operand: (identifier)))
+        right: (binary_expression
+          left: (integer)
+          right: (identifier))))))
+
+================================================================================
+static align
+================================================================================
+
+PAGE_SIZE const = 0x1000
+T static align(PAGE_SIZE) [1024 u32]
+S static align(16) u32 = 3
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_declaration
+    (identifier)
+    (integer))
+  (static_declaration
+    (identifier)
+    (align_clause
+      (identifier))
+    (type
+      (integer)))
+  (static_declaration
+    (identifier)
+    (align_clause
+      (integer))
+    (type)
+    (integer)))
+
+================================================================================
+macros as values
+================================================================================
+
+f fn {
+  let a = TEXT_START!
+  let b = IMAGE_END! + 4
+  asm {
+    mov $d0, TEXT_END!
+  }
+  halt!
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    (identifier)
+    (block
+      (let_statement
+        (identifier)
+        (macro_expression
+          (identifier)))
+      (let_statement
+        (identifier)
+        (binary_expression
+          (macro_expression
+            (identifier))
+          (integer)))
+      (inline_asm
+        (asm_block
+          (instruction
+            (identifier)
+            (register)
+            (macro_expression
+              (identifier)))))
+      (macro_call
+        (identifier)))))
+
+================================================================================
+runtime for
+================================================================================
+
+f fn {
+  for i : 0 < n {
+    A += i
+  }
+  for j : a + 1 <= IMAGE_END! {
+    break
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    (identifier)
+    (block
+      (for_range_statement
+        (identifier)
+        (integer)
+        (identifier)
+        (block
+          (assignment
+            (identifier)
+            (identifier))))
+      (for_range_statement
+        (identifier)
+        (binary_expression
+          (identifier)
+          (integer))
+        (macro_expression
+          (identifier))
+        (block
+          (break_statement))))))
+
+================================================================================
+const blocks
+================================================================================
+
+T const = const { 1 << 2 }
+f fn {
+  let a = const { @T >> 12 }
+  const if 1 { nop }
+  asm { mov $d0, const { IMAGE_END! - TEXT_START! } }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_declaration
+    name: (identifier)
+    value: (const_block
+      value: (binary_expression
+        left: (integer)
+        right: (integer))))
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (let_statement
+        name: (identifier)
+        value: (const_block
+          value: (binary_expression
+            left: (address_of
+              name: (identifier))
+            right: (integer))))
+      (if_statement
+        condition: (integer)
+        consequence: (block
+          (expression_statement
+            (identifier))))
+      (inline_asm
+        (asm_block
+          (instruction
+            mnemonic: (identifier)
+            operand: (register)
+            operand: (const_block
+              value: (binary_expression
+                left: (macro_expression
+                  name: (identifier))
+                right: (macro_expression
+                  name: (identifier))))))))))
+
+================================================================================
+const for
+================================================================================
+
+f fn {
+  const for i < 4 {
+    break
+  }
+  const for j : 1 <= 3 {
+    break
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    (identifier)
+    (block
+      (for_statement
+        (identifier)
+        (integer)
+        (block
+          (break_statement)))
+      (for_range_statement
+        (identifier)
+        (integer)
+        (integer)
+        (block
+          (break_statement))))))
+
+================================================================================
+compound assignment
+================================================================================
+
+f fn {
+  A -= 1
+  A |= 4
+  A &= 0xF
+  A ^= 3
+  A <<= 2
+  A >>= 1
+  A *= 8
+  deref p |= 1
+  T[i] -= x
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (assignment
+        left: (identifier)
+        right: (integer))
+      (assignment
+        left: (identifier)
+        right: (integer))
+      (assignment
+        left: (identifier)
+        right: (integer))
+      (assignment
+        left: (identifier)
+        right: (integer))
+      (assignment
+        left: (identifier)
+        right: (integer))
+      (assignment
+        left: (identifier)
+        right: (integer))
+      (assignment
+        left: (identifier)
+        right: (integer))
+      (assignment
+        left: (deref_expression
+          operand: (identifier))
+        right: (integer))
+      (assignment
+        left: (index_expression
+          value: (identifier)
+          index: (identifier))
+        right: (identifier)))))
+
+================================================================================
+compile-time properties after a dot
+================================================================================
+
+S const = Context.flags.$offset + buf.$size
+f asm {
+  add $s, Context.$size - 4
+  mov $d0, "ab".$len
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_declaration
+    name: (identifier)
+    value: (binary_expression
+      left: (field_expression
+        value: (field_expression
+          value: (identifier)
+          field: (identifier))
+        field: (property))
+      right: (field_expression
+        value: (identifier)
+        field: (property))))
+  (asm_declaration
+    name: (identifier)
+    body: (asm_block
+      (instruction
+        mnemonic: (identifier)
+        operand: (register)
+        operand: (binary_expression
+          left: (field_expression
+            value: (identifier)
+            field: (property))
+          right: (integer)))
+      (instruction
+        mnemonic: (identifier)
+        operand: (register)
+        operand: (field_expression
+          value: (string
+            (string_content))
+          field: (property))))))
+
+================================================================================
+casts
+================================================================================
+
+f fn {
+  let t = (x << 12) as ptr MemPageEntry
+  A = a << 12 as ptr T
+  B = -x as u8 as u32
+  C = p.q[1] as u16 + 1
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (let_statement
+        name: (identifier)
+        value: (cast_expression
+          value: (parenthesized_expression
+            (binary_expression
+              left: (identifier)
+              right: (integer)))
+          type: (type
+            (pointer_keyword)
+            pointee: (type))))
+      (assignment
+        left: (identifier)
+        right: (binary_expression
+          left: (identifier)
+          right: (cast_expression
+            value: (integer)
+            type: (type
+              (pointer_keyword)
+              pointee: (type)))))
+      (assignment
+        left: (identifier)
+        right: (cast_expression
+          value: (cast_expression
+            value: (unary_expression
+              operand: (identifier))
+            type: (type))
+          type: (type)))
+      (assignment
+        left: (identifier)
+        right: (binary_expression
+          left: (cast_expression
+            value: (index_expression
+              value: (field_expression
+                value: (identifier)
+                field: (identifier))
+              index: (integer))
+            type: (type))
+          right: (integer))))))
+
+================================================================================
+else if chains, while and continue
+================================================================================
+
+f fn {
+  if a {
+    x()
+  } else if b {
+    y()
+  } else {
+    z()
+  }
+  while a < 3 {
+    continue
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    (identifier)
+    (block
+      (if_statement
+        (identifier)
+        (block
+          (expression_statement
+            (call_expression
+              (identifier)
+              (arguments))))
+        (else_clause
+          (if_statement
+            (identifier)
+            (block
+              (expression_statement
+                (call_expression
+                  (identifier)
+                  (arguments))))
+            (else_clause
+              (block
+                (expression_statement
+                  (call_expression
+                    (identifier)
+                    (arguments))))))))
+      (while_statement
+        (binary_expression
+          (identifier)
+          (integer))
+        (block
+          (continue_statement))))))
+
+================================================================================
+union fields separated by commas
+================================================================================
+
+E union(u32) { a: 4, b: 4
+  c: _, }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (union_declaration
+    name: (identifier)
+    type: (type)
+    body: (union_body
+      (union_field
+        name: (identifier)
+        width: (integer))
+      (union_field
+        name: (identifier)
+        width: (integer))
+      (union_field
+        name: (identifier)
+        width: (identifier)))))
+
+================================================================================
+match on an expression with range patterns
+================================================================================
+
+f fn {
+  match x + 1 {
+    0 => a()
+    1..4 => b()
+    4..=9 => c()
+    _ => d()
+  }
+  match deref p { _ => a() }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (match_statement
+        scrutinee: (binary_expression
+          left: (identifier)
+          right: (integer))
+        (match_arm
+          pattern: (integer)
+          body: (expression_statement
+            (call_expression
+              function: (identifier)
+              arguments: (arguments))))
+        (match_arm
+          pattern: (range_pattern
+            start: (integer)
+            end: (integer))
+          body: (expression_statement
+            (call_expression
+              function: (identifier)
+              arguments: (arguments))))
+        (match_arm
+          pattern: (range_pattern
+            start: (integer)
+            end: (integer))
+          body: (expression_statement
+            (call_expression
+              function: (identifier)
+              arguments: (arguments))))
+        (match_arm
+          pattern: (default_pattern)
+          body: (expression_statement
+            (call_expression
+              function: (identifier)
+              arguments: (arguments)))))
+      (match_statement
+        scrutinee: (deref_expression
+          operand: (identifier))
+        (match_arm
+          pattern: (default_pattern)
+          body: (expression_statement
+            (call_expression
+              function: (identifier)
+              arguments: (arguments))))))))
+
+================================================================================
+newline after a binary operator continues the expression
+================================================================================
+
+f fn {
+  let x = a ||
+    b &&
+    c
+  y = 1
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (let_statement
+        name: (identifier)
+        value: (binary_expression
+          left: (identifier)
+          right: (binary_expression
+            left: (identifier)
+            right: (identifier))))
+      (assignment
+        left: (identifier)
+        right: (integer)))))
+
+================================================================================
+reserved words are not identifiers
+================================================================================
+
+f fn {
+  let loop = 1
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (ERROR)
+      (expression_statement
+        (integer)))))
+
+================================================================================
+fn pointer types
+================================================================================
+
+T static [4 fn(u32) u32]
+H static fn(u32)
+ap fn(f: fn(u32, ptr u8) u32, x: u32) fn() u32 {
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (static_declaration
+    (identifier)
+    (type
+      (integer)
+      (type_list
+        (type))
+      (type)))
+  (static_declaration
+    (identifier)
+    (type
+      (type_list
+        (type))))
+  (fn_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type
+          (type_list
+            (type)
+            (type
+              (pointer_keyword)
+              (type)))
+          (type)))
+      (parameter
+        (identifier)
+        (type)))
+    (type
+      (type_list)
+      (type))
+    (block)))
+
+================================================================================
+let with a type annotation
+================================================================================
+
+f fn {
+  let a: u32 = 1
+  let t: ptr [PAGE_ENTRIES Entry] = (e.base << 12) | 4
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_declaration
+    name: (identifier)
+    body: (block
+      (let_statement
+        name: (identifier)
+        type: (type)
+        value: (integer))
+      (let_statement
+        name: (identifier)
+        type: (type
+          (pointer_keyword)
+          pointee: (type
+            length: (identifier)))
+        value: (binary_expression
+          left: (parenthesized_expression
+            (binary_expression
+              left: (field_expression
+                value: (identifier)
+                field: (identifier))
+              right: (integer)))
+          right: (integer))))))
